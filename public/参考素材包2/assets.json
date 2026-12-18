@@ -1,0 +1,259 @@
+{
+  "name": "四境挑战 · 独立素材",
+  "assets": {
+    "target-falcon": {
+      "file": "sprites/target-falcon.png",
+      "label": "涡轮环靶",
+      "width": 608,
+      "height": 608,
+      "origin": "new",
+      "center": [
+        0.5,
+        0.5
+      ],
+      "screenWidth": 190,
+      "scoringRadius": 92
+    },
+    "target-dragon": {
+      "file": "sprites/target-dragon.png",
+      "label": "双龙玉璧靶",
+      "width": 606,
+      "height": 606,
+      "origin": "new",
+      "center": [
+        0.5,
+        0.5
+      ],
+      "screenWidth": 190,
+      "scoringRadius": 92
+    },
+    "target-orange": {
+      "file": "sprites/target-orange.png",
+      "label": "鲜橙切片靶",
+      "width": 610,
+      "height": 610,
+      "origin": "new",
+      "center": [
+        0.5,
+        0.5
+      ],
+      "screenWidth": 190,
+      "scoringRadius": 92
+    },
+    "target-candy": {
+      "file": "sprites/target-candy.png",
+      "label": "星光花轮靶",
+      "width": 626,
+      "height": 626,
+      "origin": "new",
+      "center": [
+        0.5,
+        0.5
+      ],
+      "screenWidth": 190,
+      "scoringRadius": 92
+    },
+    "badge-falcon": {
+      "file": "sprites/badge-falcon.png",
+      "label": "飞行隼",
+      "width": 570,
+      "height": 608,
+      "origin": "new",
+      "unlock": 10
+    },
+    "badge-dragon": {
+      "file": "sprites/badge-dragon.png",
+      "label": "小云龙",
+      "width": 618,
+      "height": 612,
+      "origin": "new",
+      "unlock": 10
+    },
+    "badge-orange": {
+      "file": "sprites/badge-orange.png",
+      "label": "橘子仔",
+      "width": 602,
+      "height": 628,
+      "origin": "new",
+      "unlock": 10
+    },
+    "badge-candy": {
+      "file": "sprites/badge-candy.png",
+      "label": "月亮兔",
+      "width": 546,
+      "height": 626,
+      "origin": "new",
+      "unlock": 10
+    },
+    "arrow-falcon": {
+      "file": "sprites/arrow-falcon.png",
+      "label": "疾风吸盘箭",
+      "width": 1172,
+      "height": 218,
+      "origin": "new",
+      "tip": [
+        0.993,
+        0.5
+      ],
+      "direction": "right"
+    },
+    "arrow-dragon": {
+      "file": "sprites/arrow-dragon.png",
+      "label": "祥云吸盘箭",
+      "width": 1172,
+      "height": 222,
+      "origin": "new",
+      "tip": [
+        0.993,
+        0.5
+      ],
+      "direction": "right"
+    },
+    "arrow-orange": {
+      "file": "sprites/arrow-orange.png",
+      "label": "嫩叶吸盘箭",
+      "width": 1168,
+      "height": 224,
+      "origin": "new",
+      "tip": [
+        0.993,
+        0.5
+      ],
+      "direction": "right"
+    },
+    "arrow-candy": {
+      "file": "sprites/arrow-candy.png",
+      "label": "星糖吸盘箭",
+      "width": 1170,
+      "height": 224,
+      "origin": "new",
+      "tip": [
+        0.993,
+        0.5
+      ],
+      "direction": "right"
+    },
+    "board-falcon": {
+      "file": "sprites/board-falcon.png",
+      "label": "飞翼计分牌",
+      "width": 1110,
+      "height": 260,
+      "origin": "new",
+      "safeArea": [
+        0.19,
+        0.21,
+        0.81,
+        0.79
+      ]
+    },
+    "board-dragon": {
+      "file": "sprites/board-dragon.png",
+      "label": "双龙计分牌",
+      "width": 1122,
+      "height": 266,
+      "origin": "new",
+      "safeArea": [
+        0.19,
+        0.21,
+        0.81,
+        0.79
+      ]
+    },
+    "board-orange": {
+      "file": "sprites/board-orange.png",
+      "label": "橘园计分牌",
+      "width": 1122,
+      "height": 262,
+      "origin": "new",
+      "safeArea": [
+        0.19,
+        0.21,
+        0.81,
+        0.79
+      ]
+    },
+    "board-candy": {
+      "file": "sprites/board-candy.png",
+      "label": "星幕计分牌",
+      "width": 1122,
+      "height": 262,
+      "origin": "new",
+      "safeArea": [
+        0.19,
+        0.21,
+        0.81,
+        0.79
+      ]
+    },
+    "scene-falcon": {
+      "file": "backgrounds/falcon.jpg",
+      "label": "雷隼空港",
+      "width": 1672,
+      "height": 941,
+      "origin": "new"
+    },
+    "scene-dragon": {
+      "file": "backgrounds/dragon.jpg",
+      "label": "云龙天关",
+      "width": 1672,
+      "height": 941,
+      "origin": "new"
+    },
+    "scene-orange": {
+      "file": "backgrounds/orange.jpg",
+      "label": "橘子风车岛",
+      "width": 1672,
+      "height": 941,
+      "origin": "new"
+    },
+    "scene-candy": {
+      "file": "backgrounds/candy.jpg",
+      "label": "星糖游园夜",
+      "width": 1672,
+      "height": 941,
+      "origin": "new"
+    }
+  },
+  "themes": {
+    "falcon": {
+      "label": "雷隼空港",
+      "group": "少年竞技",
+      "background": "scene-falcon",
+      "arrow": "arrow-falcon",
+      "target": "target-falcon",
+      "scoreboard": "board-falcon",
+      "badge": "badge-falcon",
+      "accent": "#62dcff"
+    },
+    "dragon": {
+      "label": "云龙天关",
+      "group": "少年竞技",
+      "background": "scene-dragon",
+      "arrow": "arrow-dragon",
+      "target": "target-dragon",
+      "scoreboard": "board-dragon",
+      "badge": "badge-dragon",
+      "accent": "#ffda79"
+    },
+    "orange": {
+      "label": "橘子风车岛",
+      "group": "亲子冒险",
+      "background": "scene-orange",
+      "arrow": "arrow-orange",
+      "target": "target-orange",
+      "scoreboard": "board-orange",
+      "badge": "badge-orange",
+      "accent": "#ffda72"
+    },
+    "candy": {
+      "label": "星糖游园夜",
+      "group": "亲子冒险",
+      "background": "scene-candy",
+      "arrow": "arrow-candy",
+      "target": "target-candy",
+      "scoreboard": "board-candy",
+      "badge": "badge-candy",
+      "accent": "#ffbfe6"
+    }
+  }
+}

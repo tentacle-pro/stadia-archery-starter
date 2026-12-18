@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扳机 128 · 掌机街机版</title>
+<link rel="stylesheet" href="scoreboard.css">
+<link rel="icon" type="image/png" href="sprites/reticle.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1422;color:#e7eef9;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:24px}h1{margin:0;font-size:clamp(33px,7vw,59px);line-height:1.2}h1 b{color:#ddfe48}
+p{margin:10px 0 13px}canvas{width:100%;display:block;background:#101a2b;border:1px solid #4e657f;border-radius:5px;touch-action:none}
+.looks{display:flex;gap:10px 17px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.looks label{display:flex;gap:6px;align-items:center;font-weight:700;font-size:14px}
+select{max-width:100%;padding:5px 7px;border:1px solid #5b7189;border-radius:4px;color:#e5efff;background:#202b40;font:inherit}
+#sceneStatus{margin-left:auto;color:#e7d9f1;font-size:13px}
+.arena-shell{position:relative}
+.arena-shell .scoreboard{position:absolute;top:14px;right:14px;pointer-events:none}
+@media(max-width:580px){
+  .arena-shell .scoreboard{position:static;width:100%;margin-bottom:8px}
+}
+.readout,.controls,.simulate{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.readout{justify-content:space-between;margin:12px 0 9px;font-weight:750}.readout output{color:#e7fb76}
+.controls{padding:13px 0;justify-content:space-between}.simulate label{display:flex;align-items:center;gap:9px}
+input{accent-color:#ddfe48;width:min(44vw,240px)}button{font:700 16px/1.4 system-ui;color:#19122a;background:#ddfe48;padding:8px 16px;border:0;border-radius:7px;cursor:pointer}
+button:disabled,input:disabled{opacity:.5}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:4px}
+ .trigger-hud{display:flex;gap:10px;align-items:center;font:700 13px/1.3 system-ui,sans-serif;white-space:nowrap}
+.trigger-track{position:relative;display:flex;align-items:center;width:clamp(80px,16vw,170px);height:7px}
+.trigger-track meter{appearance:none;width:100%;height:7px;border:0;display:block}
+.trigger-track meter::-webkit-meter-bar{height:7px;border:1px solid #6b8294;border-radius:0;background:#1a293b}
+.trigger-track meter::-webkit-meter-optimum-value{background:#d8ec53}
+.trigger-track i{position:absolute;left:50.2%;top:-3px;width:2px;height:13px;background:#f0f7fe}
+</style>
+<main>
+<h1>扳机 <b>128</b></h1>
+<p>左摇杆全屏瞄准，右扳机上下微调。稳在 128，等靶子靠近准星时按 A 放箭。也可以用方向键或拖动画面瞄准，滑杆模拟扳机，空格放箭。</p>
+<div class="looks">
+  <label>赛场 <select id="scene">
+    <option value="neon">霓虹竞技场</option><option value="ice">冰晶遗迹</option>
+    <option value="lava">熔岩观测站</option><option value="stadium">奥运风赛场</option>
+  </select></label>
+  <label>弓箭与靶 <select id="kit">
+    <option value="auto">随赛场</option><option value="neon">霓虹</option>
+    <option value="ice">冰晶</option><option value="lava">熔岩</option><option value="stadium">运动</option>
+  </select></label>
+  <label>计分牌 <select id="boardStyle">
+    <option value="auto">随赛场</option><option value="wood">木牌</option><option value="digital">电子牌</option>
+  </select></label>
+  <span id="sceneStatus" role="status"></span>
+</div>
+<div class="arena-shell">
+  <section class="scoreboard" aria-label="记分牌" aria-live="polite" aria-atomic="true">
+    <div><span>总分</span><output id="totalScore" class="score-total">0</output></div>
+    <div><span>上一箭</span><output id="lastScore">—</output></div>
+    <div><span>命中 / 出手</span><output id="hitCount">0 / 0</output></div>
+  </section>
+  <canvas width="960" height="510" aria-label="霓虹射箭竞技场"></canvas>
+</div>
+<div class="readout"><span id="device">正在载入</span><div class="trigger-hud"><output id="triggerValue">RT 0 / 255</output><span class="trigger-track"><meter id="triggerMeter" min="0" max="255" value="0" aria-label="右扳机力度"></meter><i></i></span></div></div>
+<div class="controls">
+  <div class="simulate"><label>模拟扳机 <input id="slider" type="range" min="0" max="255" value="0" disabled></label><button id="shoot" disabled>放箭</button></div>
+  <button id="reset" disabled>清空成绩</button>
+</div>
+</main>
+<script src="rules.js"></script>
+<script>
+const arena = document.querySelector("canvas");
+const ctx = arena.getContext("2d");
+const device = document.querySelector("#device");
+const triggerValue = document.querySelector("#triggerValue");
+const triggerMeter = document.querySelector("#triggerMeter");
+const totalScore = document.querySelector("#totalScore");
+const lastScore = document.querySelector("#lastScore");
+const hitCount = document.querySelector("#hitCount");
+const slider = document.querySelector("#slider");
+const shoot = document.querySelector("#shoot");
+const reset = document.querySelector("#reset");
+const sceneSelect = document.querySelector("#scene");
+const kitSelect = document.querySelector("#kit");
+const boardStyle = document.querySelector("#boardStyle");
+const scoreBoard = document.querySelector(".scoreboard");
+const sceneStatus = document.querySelector("#sceneStatus");
+const center = {x: 484, y: 236};
+const looks = {
+  neon: {
+    arena: "backgrounds/neon-arena.jpg",
+    bow: "sprites/energy-bow-pov.png", arrow: "sprites/light-arrow.png",
+    target: "sprites/target-lime.png", alternate: "sprites/target-magenta.png",
+    grip: [.44, .68]
+  },
+  ice: {
+    arena: "backgrounds/ice-ruins.jpg",
+    bow: "sprites/bow-ice.png", arrow: "sprites/arrow-ice.png",
+    target: "sprites/target-ice.png", grip: [.44, .69]
+  },
+  lava: {
+    arena: "backgrounds/lava-outpost.jpg",
+    bow: "sprites/bow-lava.png", arrow: "sprites/arrow-lava.png",
+    target: "sprites/target-lava.png", grip: [.66, .67]
+  },
+  stadium: {
+    arena: "backgrounds/sports-stadium.jpg",
+    bow: "sprites/bow-stadium.png", arrow: "sprites/arrow-stadium.png",
+    target: "sprites/target-stadium.png", grip: [.69, .66]
+  }
+};
+let images = {};
+let grip = looks.neon.grip;
+let lookRevision = 0;
+const imageRequests = new Map();
+const aimAnchor = {...center};
+const aimKeys = new Set();
+const aimMargin = 30;
+const moveSpeed = 480;
+let previousFrame;
+let pointerId;
+let bowPose;
+let controllerAccessBlocked = false;
+let trigger = 0;
+let enteredFocus;
+let aimPoint;
+let priorA = false;
+let padIndex;
+let flight;
+let lastHit;
+let total = 0;
+let hits = 0;
+let shots = 0;
+let ready = false;
+let sweepStartedAt;
+
+function loadImage(path) {
+  if (!imageRequests.has(path)) {
+    const request = new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("找不到素材 " + path));
+      image.src = path;
+    }).catch(error => {
+      imageRequests.delete(path);
+      throw error;
+    });
+    imageRequests.set(path, request);
+  }
+  return imageRequests.get(path);
+}
+
+function updateBoardStyle() {
+  const wood = boardStyle.value === "wood" || (boardStyle.value === "auto" && sceneSelect.value === "stadium");
+  scoreBoard.classList.toggle("wood", wood);
+}
+
+async function changeLook() {
+  const revision = ++lookRevision;
+  const scene = looks[sceneSelect.value];
+  const kit = looks[kitSelect.value === "auto" ? sceneSelect.value : kitSelect.value];
+  const files = {
+    arena: scene.arena, bow: kit.bow, arrow: kit.arrow, target: kit.target,
+    alternate: kit.alternate ?? kit.target,
+    reticle: "sprites/reticle.png", impact: "sprites/impact.png"
+  };
+  sceneStatus.textContent = "正在载入赛场";
+  try {
+    const loaded = await Promise.all(Object.entries(files).map(async ([name, path]) => [name, await loadImage(path)]));
+    if (revision !== lookRevision) return;
+    images = Object.fromEntries(loaded);
+    grip = kit.grip;
+    updateBoardStyle();
+    sceneStatus.textContent = "";
+    if (!ready) {
+      ready = true;
+      slider.disabled = shoot.disabled = reset.disabled = false;
+      animate(performance.now());
+    }
+  } catch {
+    if (revision === lookRevision) sceneStatus.textContent = "素材加载失败，请完整解压后再打开。";
+  }
+}
+
+function activePad() {
+  if (controllerAccessBlocked) return undefined;
+  try {
+    return Array.from(navigator.getGamepads?.() ?? []).find(pad => pad?.mapping === "standard" && pad.buttons[7]);
+  } catch (error) {
+    if (error.name !== "SecurityError") throw error;
+    controllerAccessBlocked = true;
+    return undefined;
+  }
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function stickAxis(value = 0) {
+  const deadzone = .14;
+  return Math.sign(value) * Math.max(0, Math.abs(value) - deadzone) / (1 - deadzone);
+}
+
+function keyboardAxis(negative, positive) {
+  return Number(aimKeys.has(positive)) - Number(aimKeys.has(negative));
+}
+
+function syncAim(triggerNow, time, pad) {
+  if (triggerNow !== Trigger128.focus) enteredFocus = undefined;
+  else if (enteredFocus === undefined) enteredFocus = time;
+  trigger = triggerNow;
+  const pressure = Trigger128.aim(trigger, enteredFocus === undefined ? 0 : time - enteredFocus);
+  const inputX = pad ? stickAxis(pad.axes?.[0]) : keyboardAxis("ArrowLeft", "ArrowRight");
+  const inputY = pad ? stickAxis(pad.axes?.[1]) : keyboardAxis("ArrowUp", "ArrowDown");
+  const seconds = previousFrame === undefined ? 0 : clamp((time - previousFrame) / 1000, 0, .05);
+  previousFrame = time;
+  const step = moveSpeed * seconds / Math.max(1, Math.hypot(inputX, inputY));
+  aimAnchor.x = clamp(aimAnchor.x + inputX * step, aimMargin, arena.width - aimMargin);
+  if (inputY !== 0) {
+    aimAnchor.y = clamp(
+      aimAnchor.y + inputY * step,
+      aimMargin - pressure.y,
+      arena.height - aimMargin - pressure.y
+    );
+  }
+  const screenY = clamp(aimAnchor.y + pressure.y, aimMargin, arena.height - aimMargin);
+  aimPoint = {x: aimAnchor.x - center.x, y: screenY - center.y, locked: pressure.locked};
+  bowPose = aimBow(aimAnchor.x, screenY);
+}
+
+function aimBow(aimX, aimY) {
+  const x = clamp(aimX - 148, 56, arena.width - 145);
+  const y = arena.height - 58 + (aimY - center.y) * .21;
+  const angle = Math.atan2(aimY - y, aimX - x);
+  const arrowWidth = Math.min(108, Math.hypot(aimX - x, aimY - y));
+  return {
+    x, y, angle, arrowWidth,
+    tilt: clamp((angle + Math.PI / 3) * .55, -.48, .45),
+    tipX: x + Math.cos(angle) * arrowWidth,
+    tipY: y + Math.sin(angle) * arrowWidth
+  };
+}
+
+function drawBow(pose) {
+  const image = images.bow;
+  const height = 320;
+  const width = height * image.naturalWidth / image.naturalHeight;
+  ctx.save();
+  ctx.translate(pose.x, pose.y);
+  ctx.rotate(pose.tilt);
+  ctx.drawImage(image, -width * grip[0], -height * grip[1], width, height);
+  ctx.restore();
+}
+
+function drawArrow(tipX, tipY, angle, width, image = images.arrow) {
+  ctx.save();
+  ctx.translate(tipX, tipY);
+  ctx.rotate(angle);
+  const height = width * image.naturalHeight / image.naturalWidth;
+  ctx.drawImage(image, -width, -height / 2, width, height);
+  ctx.restore();
+}
+
+function updateScoreboard(points) {
+  totalScore.textContent = total;
+  lastScore.textContent = points === undefined ? "—" : points ? points + " 环" : "脱靶";
+  hitCount.textContent = hits + " / " + shots;
+}
+
+function drawImage(name, x, y, width) {
+  const image = images[name];
+  const height = width * image.naturalHeight / image.naturalWidth;
+  ctx.drawImage(image, x - width / 2, y - height / 2, width, height);
+}
+
+function fire(time) {
+  if (!ready || flight) return;
+  flight = {
+    x: center.x + aimPoint.x, y: center.y + aimPoint.y,
+    aim: {...aimPoint}, bow: {...bowPose}, arrow: images.arrow, start: time
+  };
+}
+
+function animate(time) {
+  if (sweepStartedAt === undefined) sweepStartedAt = time;
+  const pad = activePad();
+  const aDown = Boolean(pad?.buttons[0]?.pressed);
+  if (pad?.index !== padIndex) {
+    priorA = aDown;
+    enteredFocus = undefined;
+    padIndex = pad?.index;
+  }
+  syncAim(pad ? Trigger128.quantize(pad.buttons[7].value) : Number(slider.value), time, pad);
+  if (aDown && !priorA) fire(time);
+  priorA = aDown;
+
+  ctx.drawImage(images.arena, 0, 0, arena.width, arena.height);
+  const targetX = center.x + Trigger128.targetOffset(time - sweepStartedAt);
+  drawImage(hits % 2 === 0 ? "target" : "alternate", targetX, center.y, 190);
+  drawBow(bowPose);
+  if (!flight) drawArrow(bowPose.tipX, bowPose.tipY, bowPose.angle, bowPose.arrowWidth);
+  ctx.save();
+  if (aimPoint.locked) {
+    ctx.shadowColor = "#dfff58";
+    ctx.shadowBlur = 22;
+  }
+  drawImage("reticle", center.x + aimPoint.x, center.y + aimPoint.y, 48);
+  ctx.restore();
+
+  if (flight) {
+    const impactTime = flight.start + Trigger128.arrowFlightMs;
+    const progress = Math.max(0, Math.min(1, (time - flight.start) / Trigger128.arrowFlightMs));
+    const {tipX: startX, tipY: startY, angle, arrowWidth: startWidth} = flight.bow;
+    const width = startWidth * (1 - progress * .86);
+    const tipX = startX + (flight.x - startX) * progress;
+    const tipY = startY + (flight.y - startY) * progress;
+    drawArrow(tipX, tipY, angle, width, flight.arrow);
+    if (progress === 1) {
+      const impactTargetX = Trigger128.targetOffset(impactTime - sweepStartedAt);
+      const points = Trigger128.score(flight.aim, impactTargetX);
+      total += points;
+      shots += 1;
+      if (points > 0) hits += 1;
+      lastHit = {x: flight.x, y: flight.y, points, end: time + 380};
+      updateScoreboard(points);
+      flight = undefined;
+    }
+  }
+  if (lastHit && lastHit.points > 0 && time < lastHit.end) {
+    ctx.globalAlpha = (lastHit.end - time) / 380;
+    drawImage("impact", lastHit.x, lastHit.y, 104);
+    ctx.globalAlpha = 1;
+  }
+  ctx.font = "bold 23px system-ui";
+  ctx.fillStyle = aimPoint.locked ? "#e7fb76" : "#e2c6fb";
+  const status = aimPoint.locked ? "扳机已稳在 128" : "瞄准";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#22182ce0";
+  ctx.strokeText(status, 24, 42);
+  ctx.fillText(status, 24, 42);
+
+  slider.disabled = Boolean(pad);
+  let source = "模拟扳机 · 连接手柄后按任意键唤醒";
+  if (pad) source = "已连接手柄 · 左摇杆 ＋ RT ＋ A";
+  else if (controllerAccessBlocked || typeof navigator.getGamepads !== "function") {
+    source = "当前页面无法读取手柄，可用方向键或拖动瞄准。现场请在 Chrome 中直接打开活动网址。";
+  }
+  const value = "RT " + trigger + " / 255";
+  if (device.textContent !== source) device.textContent = source;
+  if (triggerValue.textContent !== value) triggerValue.textContent = value;
+  if (triggerMeter.value !== trigger) triggerMeter.value = trigger;
+  requestAnimationFrame(animate);
+}
+
+shoot.addEventListener("click", () => fire(performance.now()));
+reset.addEventListener("click", () => {
+  total = hits = shots = 0;
+  flight = lastHit = undefined;
+  updateScoreboard();
+});
+function pointerAim(event) {
+  const box = arena.getBoundingClientRect();
+  const x = (event.clientX - box.left) * arena.width / box.width;
+  const y = (event.clientY - box.top) * arena.height / box.height;
+  aimAnchor.x = clamp(x, aimMargin, arena.width - aimMargin);
+  aimAnchor.y = clamp(y, aimMargin, arena.height - aimMargin) - Trigger128.aim(Number(slider.value), 0).y;
+}
+
+arena.addEventListener("pointerdown", event => {
+  if (!ready || activePad() || pointerId !== undefined || event.button !== 0) return;
+  pointerId = event.pointerId;
+  arena.setPointerCapture(pointerId);
+  pointerAim(event);
+});
+arena.addEventListener("pointermove", event => {
+  if (event.pointerId === pointerId && !activePad()) pointerAim(event);
+});
+arena.addEventListener("lostpointercapture", event => {
+  if (event.pointerId === pointerId) pointerId = undefined;
+});
+
+const directionKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+window.addEventListener("keydown", event => {
+  if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+  if (directionKeys.has(event.code) && !activePad()) {
+    aimKeys.add(event.code);
+    event.preventDefault();
+  }
+  if (event.code === "Space" && !event.repeat) {
+    event.preventDefault();
+    fire(performance.now());
+  }
+});
+window.addEventListener("keyup", event => aimKeys.delete(event.code));
+window.addEventListener("blur", () => aimKeys.clear());
+
+sceneSelect.addEventListener("change", changeLook);
+kitSelect.addEventListener("change", changeLook);
+boardStyle.addEventListener("change", updateBoardStyle);
+changeLook();
+</script></html>

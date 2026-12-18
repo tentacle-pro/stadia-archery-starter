@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扳机 128 · 掌机街机美术预览</title><link rel="stylesheet" href="scoreboard.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1422;color:#eaf1fa;font:16px/1.35 system-ui,sans-serif}
+main{max-width:1280px;padding:28px;margin:auto}header{margin-bottom:18px}h1{margin:0;font-size:42px}h1 b{color:#ddfe48}p{margin:7px 0;color:#dbcaef}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+article{background:#192638;border:1px solid #435971;border-radius:12px;overflow:hidden}h2{font-size:23px;margin:8px 13px 9px}
+.view{aspect-ratio:16/9;position:relative;overflow:hidden;background-size:cover;background-position:center}
+.view img{position:absolute;height:auto}.view .bow{bottom:-12%;left:13%;height:84%;width:auto}.view .target{width:20%;top:29%;left:51%}
+.view .arrow{width:28%;left:29%;top:60%;transform:rotate(-22deg)}
+.view .scoreboard{position:absolute;right:10px;top:9px;--board-width:221px;--board-label:10px;--board-value:14px;--board-total:19px;--board-padding:6px;--board-inset:9px;--board-gap:5px}
+.view .scoreboard.wood{--board-padding:12px;--board-inset:15px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}main{padding:16px}h1{font-size:34px}}
+</style>
+<main><header><h1>扳机 <b>128</b> · 掌机街机美术</h1><p>四个赛场重新绘制，竞技弓和光箭统一形体。奥运风赛场搭配木质记分牌。</p></header><div class="grid"><article>
+  <div class="view neon" style="background-image:url('backgrounds/neon-arena.jpg')">
+    <img class="bow" src="sprites/energy-bow-pov.png" alt="">
+    <img class="target" src="sprites/target-lime.png" alt="">
+    <img class="arrow" src="sprites/light-arrow.png" alt="">
+    <div class="scoreboard" aria-label="示例记分牌"><div><span>总分</span><strong class="score-total">38</strong></div><div><span>上一箭</span><strong>10 环</strong></div><div><span>命中 / 出手</span><strong>4 / 5</strong></div></div>
+  </div>
+  <h2>霓虹竞技场</h2>
+</article>
+<article>
+  <div class="view ice" style="background-image:url('backgrounds/ice-ruins.jpg')">
+    <img class="bow" src="sprites/bow-ice.png" alt="">
+    <img class="target" src="sprites/target-ice.png" alt="">
+    <img class="arrow" src="sprites/arrow-ice.png" alt="">
+    <div class="scoreboard" aria-label="示例记分牌"><div><span>总分</span><strong class="score-total">38</strong></div><div><span>上一箭</span><strong>10 环</strong></div><div><span>命中 / 出手</span><strong>4 / 5</strong></div></div>
+  </div>
+  <h2>冰晶遗迹</h2>
+</article>
+<article>
+  <div class="view lava" style="background-image:url('backgrounds/lava-outpost.jpg')">
+    <img class="bow" src="sprites/bow-lava.png" alt="">
+    <img class="target" src="sprites/target-lava.png" alt="">
+    <img class="arrow" src="sprites/arrow-lava.png" alt="">
+    <div class="scoreboard" aria-label="示例记分牌"><div><span>总分</span><strong class="score-total">38</strong></div><div><span>上一箭</span><strong>10 环</strong></div><div><span>命中 / 出手</span><strong>4 / 5</strong></div></div>
+  </div>
+  <h2>熔岩观测站</h2>
+</article>
+<article>
+  <div class="view stadium" style="background-image:url('backgrounds/sports-stadium.jpg')">
+    <img class="bow" src="sprites/bow-stadium.png" alt="">
+    <img class="target" src="sprites/target-stadium.png" alt="">
+    <img class="arrow" src="sprites/arrow-stadium.png" alt="">
+    <div class="scoreboard wood" aria-label="示例记分牌"><div><span>总分</span><strong class="score-total">38</strong></div><div><span>上一箭</span><strong>10 环</strong></div><div><span>命中 / 出手</span><strong>4 / 5</strong></div></div>
+  </div>
+  <h2>奥运风赛场</h2>
+</article></div></main></html>

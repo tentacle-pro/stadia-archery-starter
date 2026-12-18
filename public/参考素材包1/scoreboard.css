@@ -1,0 +1,53 @@
+.scoreboard {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  box-sizing: border-box;
+  width: min(100%, var(--board-width, 292px));
+  padding: var(--board-padding, 9px) var(--board-inset, 12px);
+  border: 1px solid #a68ad0;
+  border-top: 2px solid #ddfe48;
+  border-radius: 9px;
+  background: #160d29ed;
+  color: #fff6ff;
+  box-shadow: 0 7px 18px #0a051a66;
+  font-variant-numeric: tabular-nums;
+}
+.scoreboard > div {
+  min-width: 0;
+  padding-inline: var(--board-gap, 10px);
+  border-left: 1px solid #624a81;
+}
+.scoreboard > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.scoreboard > div:last-child { padding-right: 0; }
+.scoreboard span,.scoreboard output,.scoreboard strong { display: block; white-space: nowrap; }
+.scoreboard span { margin-bottom: 3px; color: #ddcafd; font-size: var(--board-label, 12px); font-weight: 700; }
+.scoreboard output,.scoreboard strong { font-size: var(--board-value, 18px); line-height: 1.1; font-weight: 800; }
+.scoreboard .score-total { color: #ddfe48; font-size: var(--board-total, 29px); line-height: 1; }
+.scoreboard.wood {
+  --board-inset: 20px;
+  --board-padding: 14px;
+  --board-gap: 7px;
+  border: 0;
+  border-radius: 0;
+  background: url("sprites/wood-scoreboard.png") center / 100% 100% no-repeat;
+  box-shadow: none;
+  text-shadow: 0 1px 2px #311302;
+}
+.scoreboard.wood > div { border-color: #dda35980; }
+.scoreboard.wood span { color: #ffebc9; }
+.scoreboard.wood .score-total { color: #ffe080; }
+
+.scoreboard:not(.wood) {
+  border: 1px solid #7590a5;
+  border-bottom: 2px solid #bdd445;
+  border-radius: 2px;
+  background: #0e1a2bec;
+  box-shadow: 3px 3px 0 #07101e80;
+}
+.scoreboard:not(.wood) > div { border-color: #4f6578; }
+.scoreboard:not(.wood) span { color: #d4dfeb; }
+.scoreboard:not(.wood) .score-total { color: #dfef71; }
