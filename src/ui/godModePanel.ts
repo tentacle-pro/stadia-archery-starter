@@ -30,6 +30,7 @@ export class GodModePanel {
   private themeSelect?: HTMLSelectElement;
   private greedyCheckbox?: HTMLInputElement;
   private decoyCheckbox?: HTMLInputElement;
+  private mouseCheckbox?: HTMLInputElement;
 
   constructor(opts: GodModePanelOptions) {
     this.container = opts.container;
@@ -88,6 +89,28 @@ export class GodModePanel {
     relWrap.appendChild(relSel);
     grid.appendChild(relWrap);
     modeCard.appendChild(grid);
+
+    // Mouse fallback toggle (off by default so parents don't hijack Stadia aim!)
+    const mouseWrap = document.createElement('div');
+    mouseWrap.style.marginTop = '10px';
+    mouseWrap.style.fontSize = '12px';
+    mouseWrap.style.fontWeight = '700';
+    const mouseLbl = document.createElement('label');
+    mouseLbl.style.display = 'inline-flex';
+    mouseLbl.style.alignItems = 'center';
+    mouseLbl.style.gap = '6px';
+    mouseLbl.style.cursor = 'pointer';
+    const mouseCb = document.createElement('input');
+    mouseCb.type = 'checkbox';
+    mouseCb.checked = this.config.mouseControlEnabled;
+    mouseCb.addEventListener('change', () => {
+      this.config.mouseControlEnabled = mouseCb.checked;
+      this.onChange();
+    });
+    this.mouseCheckbox = mouseCb;
+    mouseLbl.append(mouseCb, '启用鼠标模拟瞄准/射箭（无手柄试玩时开启）');
+    mouseWrap.appendChild(mouseLbl);
+    modeCard.appendChild(mouseWrap);
 
     if (this.showThemePicker) {
       const themeWrap = document.createElement('div');
@@ -236,5 +259,6 @@ export class GodModePanel {
     if (this.themeSelect) this.themeSelect.value = this.config.themeId;
     if (this.greedyCheckbox) this.greedyCheckbox.checked = this.config.greedyTargetEnabled;
     if (this.decoyCheckbox) this.decoyCheckbox.checked = this.config.decoyTargetEnabled;
+    if (this.mouseCheckbox) this.mouseCheckbox.checked = this.config.mouseControlEnabled;
   }
 }

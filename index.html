@@ -18,6 +18,7 @@
     <div class="stage-root">
       <canvas id="game-canvas"></canvas>
 
+      <div class="focus-vignette" id="focus-vignette"></div>
       <div class="callout-layer" id="callout-layer"></div>
       <div class="shutter-flash" id="shutter-flash"></div>
 
@@ -32,9 +33,9 @@
           </div>
 
           <div class="action-group">
-            <button type="button" class="btn" id="btn-hid-connect">🎮 连接 StadiaWave 增强</button>
-            <div class="voice-pill" id="voice-pill" title="按住手柄 Assistant 键或键盘 V 键喊出咒语">
-              <span id="voice-status">🎙️ 按住 Assistant / [V] 喊咒语</span>
+            <button type="button" class="btn" id="btn-hid-connect">🎙️ 开启 Assistant 语音键 (WebHID)</button>
+            <div class="voice-pill" id="voice-pill" title="按住手柄 Assistant / △(Y) 或键盘 V 键喊出咒语">
+              <span id="voice-status">🎙️ 按住 Assistant / △(Y) / [V] 喊咒语</span>
               <span class="voice-meter"><span class="voice-meter-fill" id="voice-meter-fill"></span></span>
             </div>
             <button type="button" class="btn" id="btn-capture">📸 拍立得 (C)</button>
@@ -75,10 +76,13 @@
               stroke-dasharray="0 289"
             />
           </svg>
-          <div class="crosshair-ring"></div>
+          <div class="crosshair-ring" id="crosshair-ring"></div>
           <div class="crosshair-dot"></div>
-          <div class="breath-pill" id="breath-pill">
-            <div class="breath-fill" id="breath-fill"></div>
+          <div class="breath-hud" id="breath-hud">
+            <div class="breath-pill">
+              <div class="breath-fill" id="breath-fill"></div>
+            </div>
+            <div class="breath-label" id="breath-label">🫁 按住 L3 屏息稳弓</div>
           </div>
           <div class="level-bubble-box" id="level-bubble-box">
             <div class="level-bubble-dot" id="level-bubble-dot"></div>
@@ -86,21 +90,38 @@
         </div>
 
         <div class="bottom-bar">
-          <div class="version-tag" id="version-tag">
-            <span class="host-dot fair"></span>
-            <span id="input-source-label">鼠标/键盘体验模式</span>
-            <span>·</span>
-            <span id="power-badge">R2: 0 / 255</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <div class="version-tag" id="version-tag">
+              <span class="host-dot fair"></span>
+              <span id="input-source-label">等待手柄连接</span>
+              <span>·</span>
+              <span id="power-badge">R2: 0 / 255</span>
+            </div>
+            <button type="button" class="btn" id="btn-enable-mouse" style="font-size: 12px; padding: 4px 10px">
+              🖱️ 无手柄？开启鼠标试玩
+            </button>
           </div>
 
           <div class="coop-dock" aria-label="家长键盘协战面板">
             <span class="coop-label">👨‍👩‍👧 家长键盘协战</span>
-            <button type="button" class="btn" id="coop-1" data-coop="1">[1] 清风护盾</button>
-            <button type="button" class="btn" id="coop-2" data-coop="2">[2] 减速光环</button>
-            <button type="button" class="btn" id="coop-3" data-coop="3">[3] 刮一阵妖风</button>
-            <button type="button" class="btn" id="coop-4" data-coop="4">[4] 放顽皮假靶</button>
-            <button type="button" class="btn" id="coop-left" data-coop="left">[←] 移靶</button>
-            <button type="button" class="btn" id="coop-right" data-coop="right">[→] 移靶</button>
+            <button type="button" class="btn coop-btn" id="coop-1" data-coop="1">
+              <span class="cd-overlay"></span><span class="cd-text">[1] 清风护盾</span>
+            </button>
+            <button type="button" class="btn coop-btn" id="coop-2" data-coop="2">
+              <span class="cd-overlay"></span><span class="cd-text">[2] 减速光环</span>
+            </button>
+            <button type="button" class="btn coop-btn" id="coop-3" data-coop="3">
+              <span class="cd-overlay"></span><span class="cd-text">[3] 刮一阵妖风</span>
+            </button>
+            <button type="button" class="btn coop-btn" id="coop-4" data-coop="4">
+              <span class="cd-overlay"></span><span class="cd-text">[4] 放顽皮假靶</span>
+            </button>
+            <button type="button" class="btn coop-btn coop-nudge" id="coop-left" data-coop="left">
+              <span class="cd-overlay"></span><span class="cd-text">[←] 移靶</span>
+            </button>
+            <button type="button" class="btn coop-btn coop-nudge" id="coop-right" data-coop="right">
+              <span class="cd-overlay"></span><span class="cd-text">[→] 移靶</span>
+            </button>
           </div>
         </div>
       </div>
@@ -116,7 +137,7 @@
         </div>
         <div class="drawer-body">
           <div class="panel-card">
-            <h3>语音魔法咒语表（按住 Assistant 键说出关键词）</h3>
+            <h3>语音魔法咒语表（按住 Assistant / △(Y) / V 说出关键词）</h3>
             <div class="slider-hint" style="line-height: 1.6">
               💖 <b>“Save me / 救命 / 复活”</b>：下 2 箭超宽黄金区<br />
               ❄️ <b>“定住 / 冰冻 / Freeze”</b>：移动靶子静止 6 秒<br />
@@ -136,6 +157,25 @@
           </button>
         </div>
       </aside>
+
+      <!-- WebHID Troubleshooting Modal -->
+      <div class="modal-backdrop" id="hid-help-modal">
+        <div class="dialog-card">
+          <h3>🎙️ 为什么没看到 StadiaWave 0xFF00 设备？</h3>
+          <div class="slider-hint" style="font-size: 13px">
+            基础瞄准、R2 控力、L3 屏息与 Capture 截图无需 WebHID 即可使用；WebHID 仅用于解锁 <b>Assistant 语音键</b>。
+          </div>
+          <ol class="hid-help-list">
+            <li>确认 StadiaWave 适配器处于<b>单手柄模式</b>（若为 DS4 ×2 双手柄模式，固件会隐藏 <code>0xFF00</code>）。</li>
+            <li>请先<b>完全退出桌面端的 StadiaWave Companion</b>，避免占用 HID 通道。</li>
+            <li>如果不连 WebHID，也可直接按住手柄 <b>△ / Y 键</b> 或键盘 <b>V 键</b> 喊出魔法咒语！</li>
+          </ol>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
+            <button type="button" class="btn" id="btn-hid-broad-scan">🔍 扫描全部 0xFF00 接口</button>
+            <button type="button" class="btn btn-primary" id="btn-hid-help-close">知道了</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Polaroid Snapshot Modal -->
       <div class="modal-backdrop" id="polaroid-modal">

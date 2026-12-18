@@ -98,10 +98,12 @@ export class StadiaInputManager {
   private prevR1 = false;
   private prevComboL1R1 = false;
   private prevGamepadCapture = false;
+  private prevGamepadAssistantFallback = false;
   private lastL1TapAt = 0;
   private lastFTapAt = 0;
+  private shootingBlocked = false;
 
-  // Mouse & keyboard fallback
+  // Mouse & keyboard fallback (disabled unless mouseControlEnabled === true)
   private mouseAimX = 0;
   private mouseAimY = 0;
   private mouseActive = false;
@@ -116,7 +118,7 @@ export class StadiaInputManager {
   private disposed = false;
 
   public state: StadiaInputState = {
-    sourceLabel: '鼠标/键盘待命',
+    sourceLabel: '等待手柄连接',
     gamepadConnected: false,
     gamepadName: '',
     hidSupported: typeof navigator !== 'undefined' && 'hid' in navigator,
@@ -150,6 +152,18 @@ export class StadiaInputManager {
 
   setCallbacks(callbacks: StadiaInputCallbacks): void {
     this.callbacks = callbacks;
+  }
+
+  setShootingBlocked(blocked: boolean): void {
+    this.shootingBlocked = blocked;
+    if (blocked) {
+      this.mouseLeftHeld = false;
+      this.virtualR2 = 0;
+      this.triggerHistory = [];
+      this.hasArmedDraw = false;
+      this.peakSinceDraw = 0;
+      this.lockedPreviewPower = 0;
+    }
   }
 
   private bindDomEvents(): void {
@@ -228,27 +242,41 @@ export class StadiaInputManager {
     return false;
   }
 
-  async requestHidConnect(): Promise<{ ok: boolean; message: string }> {
+  async requestHidConnect(broadScan = false): Promise<{
+    ok: boolean;
+    reason?: 'cancelled' | 'unsupported' | 'error';
+    message: string;
+  }> {
     audioSynth.unlock();
     if (!navigator.hid) {
       return {
         ok: false,
+        reason: 'unsupported',
         message: '当前浏览器不支持 WebHID，请使用桌面版 Chrome 或 Edge（需在 localhost 或 https 下）。',
       };
     }
     try {
-      const devices = await navigator.hid.requestDevice({ filters: STADIA_HID_FILTERS });
+      const filters: HIDDeviceFilter[] = broadScan
+        ? [{ usagePage: 0xff00 }]
+        : STADIA_HID_FILTERS;
+      const devices = await navigator.hid.requestDevice({ filters });
       if (!devices.length) {
-        return { ok: false, message: '未选择 StadiaWave 设备。' };
+        return {
+          ok: false,
+          reason: 'cancelled',
+          message: '未选择或未检测到 StadiaWave 0xFF00 设备。',
+        };
       }
       await this.attachHidDevice(devices[0]);
+      const vid = `0x${devices[0].vendorId.toString(16).toUpperCase().padStart(4, '0')}`;
+      const pid = `0x${devices[0].productId.toString(16).toUpperCase().padStart(4, '0')}`;
       return {
         ok: true,
-        message: `已连接伴生 WebHID：${devices[0].productName || 'StadiaWave 0xFF00'}`,
+        message: `已连接伴生 WebHID：${devices[0].productName || 'StadiaWave'} (${vid}:${pid})`,
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      return { ok: false, message: `WebHID 连接失败：${msg}` };
+      return { ok: false, reason: 'error', message: `WebHID 连接失败：${msg}` };
     }
   }
 
@@ -263,7 +291,9 @@ export class StadiaInputManager {
     this.lastHidButtons = 0;
     device.addEventListener('inputreport', this.handleHidInputReport);
     this.state.hidConnected = true;
-    this.state.hidDeviceName = device.productName || `0x${device.vendorId.toString(16)}:0x${device.productId.toString(16)}`;
+    const vid = `0x${device.vendorId.toString(16).toUpperCase().padStart(4, '0')}`;
+    const pid = `0x${device.productId.toString(16).toUpperCase().padStart(4, '0')}`;
+    this.state.hidDeviceName = device.productName ? `${device.productName} (${vid}:${pid})` : `${vid}:${pid}`;
   }
 
   private handleHidInputReport = (ev: HIDInputReportEvent): void => {
@@ -341,6 +371,7 @@ export class StadiaInputManager {
   };
 
   private handlePointerMove = (ev: PointerEvent): void => {
+    if (!this.getConfig().mouseControlEnabled) return;
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
@@ -352,6 +383,7 @@ export class StadiaInputManager {
 
   private handlePointerDown = (ev: PointerEvent): void => {
     audioSynth.unlock();
+    if (!this.getConfig().mouseControlEnabled || this.shootingBlocked) return;
     this.mouseActive = true;
     this.handlePointerMove(ev);
     if (ev.button === 0) {
@@ -366,7 +398,7 @@ export class StadiaInputManager {
     if (ev.button === 0 && this.mouseLeftHeld) {
       this.mouseLeftHeld = false;
       const cfg = this.getConfig();
-      if (cfg.releaseMode === 'release-r2' && this.virtualR2 >= 24) {
+      if (!this.shootingBlocked && cfg.mouseControlEnabled && cfg.releaseMode === 'release-r2' && this.virtualR2 >= 24) {
         const power = Math.round(this.virtualR2);
         this.virtualR2 = 0;
         this.triggerHistory = [];
@@ -382,7 +414,9 @@ export class StadiaInputManager {
   };
 
   private handleContextMenu = (ev: MouseEvent): void => {
-    ev.preventDefault();
+    if (this.getConfig().mouseControlEnabled) {
+      ev.preventDefault();
+    }
   };
 
   private handleKeyDown = (ev: KeyboardEvent): void => {
@@ -435,7 +469,7 @@ export class StadiaInputManager {
     }
 
     // Tap-to-fire keyboard fallback: Space when in tap-r1 mode
-    if (code === 'Space' && this.getConfig().releaseMode === 'tap-r1' && this.state.r2Raw >= 24) {
+    if (!this.shootingBlocked && code === 'Space' && this.getConfig().releaseMode === 'tap-r1' && this.state.r2Raw >= 24) {
       ev.preventDefault();
       this.callbacks.onShoot?.(this.state.r2Raw, false);
     }
@@ -506,6 +540,7 @@ export class StadiaInputManager {
     let r1Held = false;
     let l3Held = false;
     let gpCapture = false;
+    let gpAssistantFallback = false;
 
     if (pad) {
       this.state.gamepadConnected = true;
@@ -520,6 +555,7 @@ export class StadiaInputManager {
       r1Held = Boolean(pad.buttons[5]?.pressed);
       l3Held = Boolean(pad.buttons[10]?.pressed);
       gpCapture = Boolean(pad.buttons[17]?.pressed);
+      gpAssistantFallback = Boolean(pad.buttons[3]?.pressed); // Y / Triangle fallback when WebHID isn't connected
 
       l2Raw = Math.round((pad.buttons[6]?.value ?? 0) * 255);
       r2Raw = Math.round((pad.buttons[7]?.value ?? 0) * 255);
@@ -550,19 +586,29 @@ export class StadiaInputManager {
     } else {
       this.state.gamepadConnected = false;
       this.state.gamepadName = '';
-      this.state.sourceLabel = '鼠标/键盘体验模式';
 
-      if (this.mouseLeftHeld) {
-        const rampRate = this.shiftHeld ? 42 : 165;
-        this.virtualR2 = Math.min(255, this.virtualR2 + rampRate * dt);
-      }
-      r2Raw = Math.round(this.virtualR2);
-      l3Held = this.mouseRightHeld || this.keysHeld.has('ShiftRight');
+      if (cfg.mouseControlEnabled) {
+        this.state.sourceLabel = '鼠标/键盘模拟模式';
+        if (this.mouseLeftHeld && !this.shootingBlocked) {
+          const rampRate = this.shiftHeld ? 42 : 165;
+          this.virtualR2 = Math.min(255, this.virtualR2 + rampRate * dt);
+        } else {
+          this.virtualR2 = 0;
+        }
+        r2Raw = Math.round(this.virtualR2);
+        l3Held = this.mouseRightHeld || this.keysHeld.has('ShiftRight');
 
-      if (this.mouseActive) {
-        rx = this.mouseAimX;
-        ry = this.mouseAimY;
+        if (this.mouseActive) {
+          rx = this.mouseAimX;
+          ry = this.mouseAimY;
+        }
+      } else {
+        this.state.sourceLabel = '等待手柄连接';
+        this.virtualR2 = 0;
+        r2Raw = 0;
+        l3Held = this.keysHeld.has('ShiftRight');
       }
+
       if (this.keysHeld.has('KeyA')) lx -= 1;
       if (this.keysHeld.has('KeyD')) lx += 1;
       if (this.keysHeld.has('KeyW')) ly -= 1;
@@ -574,6 +620,18 @@ export class StadiaInputManager {
       this.callbacks.onCapture?.();
     }
     this.prevGamepadCapture = gpCapture;
+
+    // Fallback Voice Spell button (Y / Triangle) ONLY when WebHID is NOT connected
+    if (!this.state.hidConnected) {
+      if (gpAssistantFallback && !this.prevGamepadAssistantFallback) {
+        this.state.assistantHeld = true;
+        this.callbacks.onAssistantDown?.();
+      } else if (!gpAssistantFallback && this.prevGamepadAssistantFallback) {
+        this.state.assistantHeld = false;
+        this.callbacks.onAssistantUp?.();
+      }
+    }
+    this.prevGamepadAssistantFallback = gpAssistantFallback;
 
     // L1 & R1 combo / stealth double-tap L1 detection
     const l1Rising = l1Held && !this.prevL1;
@@ -593,7 +651,7 @@ export class StadiaInputManager {
     }
 
     // Tap-R1 release mode
-    if (cfg.releaseMode === 'tap-r1' && r1Rising && !l1Held && r2Raw >= 24) {
+    if (!this.shootingBlocked && cfg.releaseMode === 'tap-r1' && r1Rising && !l1Held && r2Raw >= 24) {
       this.waitingForFullRelease = true;
       this.hasArmedDraw = false;
       this.callbacks.onShoot?.(r2Raw, false);
@@ -604,13 +662,15 @@ export class StadiaInputManager {
     this.prevComboL1R1 = comboNow;
 
     // Plateau-Locked Analog Trigger Release Detector (when physical gamepad/HID active)
-    if (pad || hidFresh) {
+    if (!this.shootingBlocked && (pad || hidFresh)) {
       this.processAnalogTriggerRelease(now, r2Raw, cfg.releaseMode);
+    } else if (!cfg.mouseControlEnabled || this.shootingBlocked) {
+      this.lockedPreviewPower = 0;
     } else {
       this.lockedPreviewPower = r2Raw;
     }
 
-    this.state.r2Raw = r2Raw;
+    this.state.r2Raw = this.shootingBlocked ? 0 : r2Raw;
     this.state.l2Raw = l2Raw;
     this.state.lx = lx;
     this.state.ly = ly;
@@ -621,7 +681,7 @@ export class StadiaInputManager {
     this.state.l3Held = l3Held;
     this.state.lockedPreviewPower = this.lockedPreviewPower;
     this.state.inSweetSpot =
-      r2Raw >= 24 && Math.abs(r2Raw - cfg.idealPower) <= cfg.sweetTolerance;
+      !this.shootingBlocked && r2Raw >= 24 && Math.abs(r2Raw - cfg.idealPower) <= cfg.sweetTolerance;
 
     return this.state;
   }

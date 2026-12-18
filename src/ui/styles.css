@@ -228,35 +228,92 @@ body {
   transform: rotate(-90deg);
 }
 
-.breath-pill {
+.breath-hud {
   position: absolute;
-  bottom: -24px;
+  top: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%);
-  width: 82px;
-  height: 7px;
-  background: rgba(35, 27, 20, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.breath-pill {
+  width: 154px;
+  height: 13px;
+  background: rgba(24, 18, 12, 0.56);
   border-radius: 999px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.65);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 .breath-fill {
   height: 100%;
   width: 100%;
   background: #38bdf8;
-  transition: width 0.06s linear;
+  transition: width 0.06s linear, background-color 0.12s ease;
+}
+
+.breath-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(24, 18, 12, 0.68);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.breath-hud.focused .breath-label {
+  background: rgba(5, 150, 105, 0.92);
+}
+
+.breath-hud.gasping .breath-label {
+  background: rgba(220, 38, 38, 0.95);
+  animation: pulseBadge 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes pulseBadge {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+.focus-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  transition: box-shadow 0.2s ease, opacity 0.2s ease;
+  opacity: 0;
+}
+
+.focus-vignette.focused {
+  opacity: 1;
+  box-shadow: inset 0 0 90px rgba(16, 185, 129, 0.34);
+}
+
+.focus-vignette.gasping {
+  opacity: 1;
+  box-shadow: inset 0 0 110px rgba(220, 38, 38, 0.48);
 }
 
 .level-bubble-box {
   position: absolute;
-  bottom: -44px;
+  top: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%);
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   border: 2px solid #785634;
   display: none;
   align-items: center;
@@ -264,8 +321,8 @@ body {
 }
 
 .level-bubble-dot {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: #059669;
 }
@@ -276,6 +333,7 @@ body {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .version-tag {
@@ -284,11 +342,11 @@ body {
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: rgba(35, 27, 20, 0.72);
-  background: rgba(252, 249, 242, 0.78);
+  color: rgba(35, 27, 20, 0.78);
+  background: rgba(252, 249, 242, 0.84);
   border: 1px solid var(--wood-border);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   cursor: pointer;
 }
 
@@ -330,6 +388,53 @@ body {
   font-weight: 800;
   color: var(--ink-muted);
   margin-right: 4px;
+}
+
+.coop-btn {
+  position: relative;
+  overflow: hidden;
+  min-width: 108px;
+  justify-content: center;
+}
+
+.coop-btn.coop-nudge {
+  min-width: 82px;
+}
+
+.coop-btn .cd-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: rgba(15, 23, 42, 0.22);
+  pointer-events: none;
+  transition: width 0.08s linear;
+}
+
+.coop-btn .cd-text {
+  position: relative;
+  z-index: 1;
+}
+
+.coop-btn.on-cd {
+  opacity: 0.72;
+  cursor: not-allowed;
+  background: #f1f5f9;
+  transform: none !important;
+}
+
+.coop-btn.just-ready {
+  animation: readyFlash 0.55s ease-out;
+}
+
+@keyframes readyFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+  }
 }
 
 .voice-pill {
@@ -681,6 +786,130 @@ body {
   transition: none;
 }
 
+/* Demo Name / Top 5 / WebHID Help Modals */
+.dialog-card {
+  background: #fcf9f2;
+  border: 1px solid var(--wood-border);
+  border-radius: 18px;
+  padding: 22px 24px;
+  max-width: 500px;
+  width: 100%;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-card h2,
+.dialog-card h3 {
+  margin: 0;
+}
+
+.name-input-row {
+  display: flex;
+  gap: 10px;
+}
+
+.name-input {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--wood-border);
+  background: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-espresso);
+  outline: none;
+}
+
+.name-input:focus {
+  border-color: #059669;
+}
+
+.round-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.summary-kpi {
+  background: #ffffff;
+  border: 1px solid var(--wood-border);
+  border-radius: 12px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.summary-kpi .kpi-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.summary-kpi .kpi-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink-espresso);
+  margin-top: 2px;
+}
+
+.leaderboard-box {
+  background: #ffffff;
+  border: 1px solid var(--wood-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.leaderboard-box h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fbf7ef;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lb-row.highlight {
+  background: #ecfdf5;
+  border: 1px solid rgba(5, 150, 105, 0.45);
+}
+
+.lb-score {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 900;
+  color: #059669;
+}
+
+.lb-meta {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.hid-help-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-espresso);
+}
+
 @media (max-width: 720px) {
   .hud-layer {
     padding: 10px;
@@ -688,4 +917,8 @@ body {
   .coop-dock {
     width: 100%;
   }
+  .round-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
+

@@ -5,10 +5,23 @@ import { type GameConfig } from '../config/gameConfig';
 import type { SpellDefinition } from '../config/spells';
 import type { StadiaInputState } from '../input/stadiaInput';
 
+export interface ArrowResolvedInfo {
+  shotsFired: number;
+  resolvedArrowsCount: number;
+  score: number;
+  hitsCount: number;
+  goldenHitsCount: number;
+  bestStreak: number;
+  avgPower: number;
+}
+
 export interface HudSnapshot {
   score: number;
   shotsFired: number;
+  resolvedArrowsCount: number;
+  activeFlyingCount: number;
   hitsCount: number;
+  goldenHitsCount: number;
   streak: number;
   bestStreak: number;
   lastPower: number | null;
@@ -18,10 +31,13 @@ export interface HudSnapshot {
   effectiveWind: number;
   aimNormX: number; // -1..1 screen crosshair offset
   aimNormY: number; // -1..1 screen crosshair offset
+  swayVisualX: number; // px tremor indicator for outer ring
+  swayVisualY: number;
   levelBubbleX: number; // -1..1 Mode A spirit level
   levelBubbleY: number; // -1..1 Mode A spirit level
   breathRemaining01: number; // 1..0
   outOfBreath: boolean;
+  isFocusedHold: boolean;
   bowSnapped: boolean;
   freezeRemaining: number;
   calmWindRemaining: number;
@@ -162,9 +178,11 @@ function createSkyTexture(topHex: string, bottomHex: string): THREE.CanvasTextur
 export class ArcheryEngine {
   private canvas: HTMLCanvasElement;
   private mode: 'demo' | 'game';
+  private maxArrowsPerRound?: number;
   private getConfig: () => GameConfig;
   private onHudUpdate?: (hud: HudSnapshot) => void;
   private onCallout?: (callout: FloatingCallout) => void;
+  private onArrowResolved?: (info: ArrowResolvedInfo) => void;
 
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -192,13 +210,20 @@ export class ArcheryEngine {
   private nextTargetId = 1;
   private nextCalloutId = 1;
 
-  // Aim & physical state
-  private aimYaw = 0; // -1..1 logical horizontal aim
-  private aimPitch = 0; // -1..1 logical vertical aim
+  // Aim & organic sway state
+  private baseAimYaw = 0; // -1..1 player stick/mouse input
+  private baseAimPitch = 0;
+  private swayOffsetX = 0;
+  private swayOffsetY = 0;
+  private swayVisualX = 0;
+  private swayVisualY = 0;
+  private currentSwayFactor = 1.0;
   private levelX = 0; // Mode A bubble offset
   private levelY = 0;
   private breathHeldSeconds = 0;
   private outOfBreath = false;
+  private breathLockedOut = false;
+  private isFocusedHold = false;
   private wasInSweetSpot = false;
 
   // Overdraw bow snap state
@@ -208,7 +233,10 @@ export class ArcheryEngine {
   // Scoring & active spell/coop timers
   private score = 0;
   private shotsFired = 0;
+  private resolvedArrowsCount = 0;
   private hitsCount = 0;
+  private goldenHitsCount = 0;
+  private powerSum = 0;
   private streak = 0;
   private bestStreak = 0;
   private lastPower: number | null = null;
@@ -232,15 +260,19 @@ export class ArcheryEngine {
   constructor(options: {
     canvas: HTMLCanvasElement;
     mode: 'demo' | 'game';
+    maxArrowsPerRound?: number;
     getConfig: () => GameConfig;
     onHudUpdate?: (hud: HudSnapshot) => void;
     onCallout?: (callout: FloatingCallout) => void;
+    onArrowResolved?: (info: ArrowResolvedInfo) => void;
   }) {
     this.canvas = options.canvas;
     this.mode = options.mode;
+    this.maxArrowsPerRound = options.maxArrowsPerRound;
     this.getConfig = options.getConfig;
     this.onHudUpdate = options.onHudUpdate;
     this.onCallout = options.onCallout;
+    this.onArrowResolved = options.onArrowResolved;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -493,7 +525,10 @@ export class ArcheryEngine {
     }
     this.score = 0;
     this.shotsFired = 0;
+    this.resolvedArrowsCount = 0;
     this.hitsCount = 0;
+    this.goldenHitsCount = 0;
+    this.powerSum = 0;
     this.streak = 0;
     this.bestStreak = 0;
     this.lastPower = null;
@@ -510,6 +545,12 @@ export class ArcheryEngine {
     this.coopGustTimer = 0;
     this.bowSnapped = false;
     this.overdrawHoldSeconds = 0;
+    this.breathHeldSeconds = 0;
+    this.outOfBreath = false;
+    this.breathLockedOut = false;
+    this.isFocusedHold = false;
+    this.baseAimYaw = 0;
+    this.baseAimPitch = 0;
 
     this.clearEntities();
     this.spawnInitialTargets();
@@ -528,13 +569,12 @@ export class ArcheryEngine {
 
   private spawnInitialTargets(): void {
     if (this.mode === 'demo') {
-      // Classic 15m gentle target + 24m moving target
-      this.spawnTarget('normal', 0, 1.95, -16, 0.5, 0, 0.65, 1.45, null);
-      this.spawnTarget('normal', -3.2, 2.55, -24, 3.6, 0.35, 1.05, 1.65, null);
+      // Two lively mid/far targets (removed close big slow front target!)
+      this.spawnTarget('normal', 0, 2.05, -21, 3.3, 0.25, 1.05, 1.4, null);
+      this.spawnTarget('normal', -2.5, 2.55, -28, 4.5, 0.4, 1.32, 1.55, null);
     } else {
-      this.spawnTarget('normal', -2.6, 1.85, -14, 1.5, 0.15, 0.8, 1.45, null);
-      this.spawnTarget('normal', 2.4, 2.25, -21, 3.2, 0.35, 1.1, 1.65, null);
-      this.spawnTarget('normal', 0, 2.65, -28, 4.4, 0.45, 1.35, 1.85, null);
+      this.spawnTarget('normal', -1.8, 2.05, -21, 3.2, 0.3, 1.05, 1.4, null);
+      this.spawnTarget('normal', 2.0, 2.55, -28, 4.4, 0.45, 1.32, 1.55, null);
     }
   }
 
@@ -661,9 +701,19 @@ export class ArcheryEngine {
     }
   }
 
+  canFire(): boolean {
+    if (this.maxArrowsPerRound !== undefined && this.shotsFired >= this.maxArrowsPerRound) {
+      return false;
+    }
+    return true;
+  }
+
   shootArrow(rawPower: number): void {
+    if (!this.canFire()) {
+      return;
+    }
     if (this.bowSnapped) {
-      this.emitScreenCallout('弓弦断了！请先松开扳机重新装弦', '#ef4444', new THREE.Vector3(0, 1.9, -12));
+      this.emitScreenCallout('弓弦断了！请先松开扳机重新装弦', '#ef4444', new THREE.Vector3(0, 1.9, -15));
       return;
     }
 
@@ -677,6 +727,7 @@ export class ArcheryEngine {
     if (this.giantArrowsRemaining > 0) this.giantArrowsRemaining--;
 
     this.shotsFired++;
+    this.powerSum += power;
     this.lastPower = power;
     this.lastWasGolden = isGolden;
 
@@ -692,17 +743,19 @@ export class ArcheryEngine {
     arrowRig.group.position.copy(startPos);
     this.scene.add(arrowRig.group);
 
-    // Calibrated so idealPower (128) lands squarely at crosshair center around z=-18!
-    const speedForPower = (p: number) => 17.5 + (p / 255) * 32.5;
+    // Calibrated so idealPower (128) lands squarely at crosshair center around z=-23!
+    const speedForPower = (p: number) => 18.5 + (p / 255) * 34.5;
     const speed = speedForPower(power);
     const idealSpeed = speedForPower(cfg.idealPower);
 
-    const nominalRange = 27; // z=+9.1 to z=-18
+    const nominalRange = 32.1; // z=+9.1 to z=-23
     const idealTime = nominalRange / idealSpeed;
-    const gravityLift = (0.5 * cfg.gravity * idealTime) / idealSpeed; // small upward pitch offset
+    const gravityLift = (0.5 * cfg.gravity * idealTime) / idealSpeed;
 
-    const lookX = this.aimYaw * 7.5;
-    const lookY = 2.05 - this.aimPitch * 4.0;
+    const finalYaw = Math.max(-1.15, Math.min(1.15, this.baseAimYaw + this.swayOffsetX));
+    const finalPitch = Math.max(-1.15, Math.min(1.15, this.baseAimPitch + this.swayOffsetY));
+    const lookX = finalYaw * 9.5;
+    const lookY = 2.15 - finalPitch * 4.8;
 
     // Mode A dispersion if bow wasn't kept level
     let dispersionX = 0;
@@ -719,7 +772,7 @@ export class ArcheryEngine {
     const dir = new THREE.Vector3(
       lookX + dispersionX - startPos.x,
       lookY + dispersionY - startPos.y,
-      -18 - startPos.z
+      -23 - startPos.z
     ).normalize();
 
     dir.y += gravityLift;
@@ -767,14 +820,14 @@ export class ArcheryEngine {
         this.goldSpawnCooldown = 14 + Math.random() * 5;
         if (!this.targets.some((t) => t.kind === 'gold')) {
           const gx = (Math.random() - 0.5) * 6;
-          this.spawnTarget('gold', gx, 2.55, -22.5, 4.8, 0.75, 1.55, 1.35, 9.5);
-          this.emitScreenCallout('✨ 黄金皇冠靶现身！快卡 128 暴击！', '#f59e0b', new THREE.Vector3(gx, 3.8, -22.5));
+          this.spawnTarget('gold', gx, 2.55, -24.5, 4.8, 0.75, 1.55, 1.35, 9.5);
+          this.emitScreenCallout('✨ 黄金皇冠靶现身！快卡 128 暴击！', '#f59e0b', new THREE.Vector3(gx, 3.8, -24.5));
         }
       }
     }
 
     // Update aiming & sway
-    this.updateAimAndSway(dt, input, cfg);
+    this.updateAimAndSway(dt, input, cfg, onRumble);
 
     // Update bow string flex & overdraw snap
     this.updateBowVisuals(dt, input, cfg, onRumble);
@@ -791,18 +844,21 @@ export class ArcheryEngine {
     // Update burst particles
     this.updateBurstParticles(dt);
 
-    // Camera zoom & subtle screen shake
+    // Camera zoom (extra focus zoom when holding L3!) & subtle screen shake
     const draw01 = input.r2Raw / 255;
-    const targetFov = 56 - draw01 * 9.5;
+    const focusZoom = this.isFocusedHold ? 3.8 : 0;
+    const targetFov = 56 - draw01 * 8.5 - focusZoom;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 10);
     this.camera.updateProjectionMatrix();
 
     const shakeX = this.hitShake > 0 ? (Math.random() - 0.5) * 0.12 * this.hitShake : 0;
     const shakeY = this.hitShake > 0 ? (Math.random() - 0.5) * 0.12 * this.hitShake : 0;
-    const lookX = this.aimYaw * 7.5;
-    const lookY = 2.05 - this.aimPitch * 4.0;
-    this.camera.position.set(this.aimYaw * 0.45 + shakeX, 1.85 - this.aimPitch * 0.25 + shakeY, 10);
-    this.camera.lookAt(lookX, lookY, -18);
+    const finalYaw = Math.max(-1.15, Math.min(1.15, this.baseAimYaw + this.swayOffsetX));
+    const finalPitch = Math.max(-1.15, Math.min(1.15, this.baseAimPitch + this.swayOffsetY));
+    const lookX = finalYaw * 9.5;
+    const lookY = 2.15 - finalPitch * 4.8;
+    this.camera.position.set(finalYaw * 0.45 + shakeX, 1.85 - finalPitch * 0.25 + shakeY, 10);
+    this.camera.lookAt(lookX, lookY, -23);
 
     this.renderer.render(this.scene, this.camera);
 
@@ -810,7 +866,10 @@ export class ArcheryEngine {
     this.onHudUpdate?.({
       score: this.score,
       shotsFired: this.shotsFired,
+      resolvedArrowsCount: this.resolvedArrowsCount,
+      activeFlyingCount: this.flyingArrows.length,
       hitsCount: this.hitsCount,
+      goldenHitsCount: this.goldenHitsCount,
       streak: this.streak,
       bestStreak: this.bestStreak,
       lastPower: this.lastPower,
@@ -818,12 +877,15 @@ export class ArcheryEngine {
       lastPoints: this.lastPoints,
       lastWasGolden: this.lastWasGolden,
       effectiveWind: this.getEffectiveVisibleWind(),
-      aimNormX: this.aimYaw,
-      aimNormY: this.aimPitch,
+      aimNormX: finalYaw,
+      aimNormY: finalPitch,
+      swayVisualX: this.swayVisualX,
+      swayVisualY: this.swayVisualY,
       levelBubbleX: this.levelX,
       levelBubbleY: this.levelY,
       breathRemaining01: Math.max(0, 1 - this.breathHeldSeconds / cfg.breathMaxSeconds),
       outOfBreath: this.outOfBreath,
+      isFocusedHold: this.isFocusedHold,
       bowSnapped: this.bowSnapped,
       freezeRemaining: this.freezeRemaining,
       calmWindRemaining: this.calmWindRemaining,
@@ -834,56 +896,88 @@ export class ArcheryEngine {
     });
   }
 
-  private updateAimAndSway(dt: number, input: StadiaInputState, cfg: GameConfig): void {
-    // If mouse fallback is moving the cursor, smoothly track mouse normalized coords; otherwise integrate stick velocity
+  private updateAimAndSway(
+    dt: number,
+    input: StadiaInputState,
+    cfg: GameConfig,
+    onRumble: (s: number, w: number, ms: number) => void
+  ): void {
     const usingGamepad = input.gamepadConnected || input.hidConnected;
     if (usingGamepad) {
-      this.aimYaw = Math.max(-1, Math.min(1, this.aimYaw + input.rx * cfg.aimSensitivity * dt * 1.45));
-      this.aimPitch = Math.max(-1, Math.min(1, this.aimPitch + input.ry * cfg.aimSensitivity * dt * 1.45));
-    } else {
+      this.baseAimYaw = Math.max(-1, Math.min(1, this.baseAimYaw + input.rx * cfg.aimSensitivity * dt * 1.45));
+      this.baseAimPitch = Math.max(-1, Math.min(1, this.baseAimPitch + input.ry * cfg.aimSensitivity * dt * 1.45));
+    } else if (cfg.mouseControlEnabled) {
       const targetX = Math.max(-1, Math.min(1, input.rx * (0.7 + cfg.aimSensitivity * 0.35)));
       const targetY = Math.max(-1, Math.min(1, input.ry * (0.7 + cfg.aimSensitivity * 0.35)));
-      this.aimYaw += (targetX - this.aimYaw) * Math.min(1, dt * 14);
-      this.aimPitch += (targetY - this.aimPitch) * Math.min(1, dt * 14);
+      this.baseAimYaw += (targetX - this.baseAimYaw) * Math.min(1, dt * 14);
+      this.baseAimPitch += (targetY - this.baseAimPitch) * Math.min(1, dt * 14);
     }
 
-    // Mode B: Breath-hold L3 vs Mode A: Left-stick Spirit Level
     const streakDda = cfg.ddaSabotage > 0 && this.streak > 0 ? 1 + cfg.ddaSabotage * Math.min(4, this.streak) * 0.45 : 1;
 
     if (cfg.steadyingMode === 'breath-l3') {
       this.levelX = 0;
       this.levelY = 0;
+      const prevOut = this.outOfBreath;
 
-      if (input.l3Held && !this.outOfBreath) {
-        this.breathHeldSeconds += dt;
+      if (input.l3Held && !this.breathLockedOut) {
+        this.breathHeldSeconds = Math.min(cfg.breathMaxSeconds, this.breathHeldSeconds + dt);
         if (this.breathHeldSeconds >= cfg.breathMaxSeconds) {
           this.outOfBreath = true;
+          this.breathLockedOut = true;
         }
       } else {
         if (!input.l3Held) {
-          this.outOfBreath = false;
+          this.breathHeldSeconds = Math.max(0, this.breathHeldSeconds - dt * 1.3);
+          if (this.breathHeldSeconds <= cfg.breathMaxSeconds * 0.65) {
+            this.outOfBreath = false;
+            this.breathLockedOut = false;
+          }
         }
-        this.breathHeldSeconds = Math.max(0, this.breathHeldSeconds - dt * 1.35);
       }
 
-      const swayScale =
-        cfg.swayAmplitude *
-        streakDda *
-        (this.outOfBreath ? 2.0 : input.l3Held ? 0.12 : 1.0) *
-        (0.45 + (input.r2Raw / 255) * 0.55);
+      if (!prevOut && this.outOfBreath) {
+        onRumble(0.7, 0.9, 240);
+        this.emitScreenCallout('😮‍💨 憋气超时！手抖加剧，松开 L3 换气！', '#ef4444', new THREE.Vector3(0, 2.7, -18));
+      }
 
-      const sx = Math.sin(this.simTime * 2.1) * 0.045 * swayScale;
-      const sy = Math.cos(this.simTime * 3.3) * 0.035 * swayScale;
-      this.aimYaw = Math.max(-1, Math.min(1, this.aimYaw + sx * dt * 8));
-      this.aimPitch = Math.max(-1, Math.min(1, this.aimPitch + sy * dt * 8));
+      this.isFocusedHold = input.l3Held && !this.outOfBreath && !this.breathLockedOut;
+
+      // Target sway multiplier: 0.07 when holding L3 (14x steadier!), 1.0 normal, 2.75 when out of breath
+      const targetSwayFactor = this.outOfBreath ? 2.75 : this.isFocusedHold ? 0.07 : 1.0;
+      this.currentSwayFactor += (targetSwayFactor - this.currentSwayFactor) * Math.min(1, dt * 10);
+
+      const drawFactor = 0.72 + (input.r2Raw / 255) * 0.52;
+      const amp = cfg.swayAmplitude * streakDda * this.currentSwayFactor * drawFactor;
+
+      // Organic multi-frequency figure-8 sway (clearly visible across target rings!)
+      const lissajousX = Math.sin(this.simTime * 1.75) * 0.115 + Math.sin(this.simTime * 3.9) * 0.038;
+      const lissajousY = Math.cos(this.simTime * 2.35) * 0.088 + Math.sin(this.simTime * 4.8) * 0.032;
+
+      // High-frequency gasp tremor when out of breath
+      const gaspX = this.outOfBreath ? Math.sin(this.simTime * 24) * 0.048 : 0;
+      const gaspY = this.outOfBreath ? Math.cos(this.simTime * 31) * 0.042 : 0;
+
+      this.swayOffsetX = lissajousX * amp + gaspX * cfg.swayAmplitude;
+      this.swayOffsetY = lissajousY * amp + gaspY * cfg.swayAmplitude;
+
+      // Subtle crosshair ring vibration feedback
+      this.swayVisualX = this.outOfBreath ? Math.sin(this.simTime * 29) * 10 : this.swayOffsetX * 36;
+      this.swayVisualY = this.outOfBreath ? Math.cos(this.simTime * 35) * 9 : this.swayOffsetY * 36;
     } else {
       // Mode A: Spirit level on Left Stick
       this.breathHeldSeconds = 0;
       this.outOfBreath = false;
+      this.breathLockedOut = false;
+      this.isFocusedHold = false;
       const driftX = Math.sin(this.simTime * 1.45) * 0.45 * (0.5 + cfg.swayAmplitude * 0.5);
       const driftY = Math.cos(this.simTime * 1.9) * 0.38 * (0.5 + cfg.swayAmplitude * 0.5);
       this.levelX = Math.max(-1, Math.min(1, driftX + input.lx * 0.95));
       this.levelY = Math.max(-1, Math.min(1, driftY + input.ly * 0.95));
+      this.swayOffsetX = 0;
+      this.swayOffsetY = 0;
+      this.swayVisualX = 0;
+      this.swayVisualY = 0;
     }
   }
 
@@ -927,7 +1021,7 @@ export class ArcheryEngine {
 
     // Pull string and nocked arrow back
     const pullZ = -0.06 + draw01 * 0.32;
-    const jitter = overdrawDanger ? (Math.random() - 0.5) * 0.018 : 0;
+    const jitter = overdrawDanger || this.outOfBreath ? (Math.random() - 0.5) * 0.02 : 0;
     const posAttr = this.bowStringLine.geometry.getAttribute('position') as THREE.BufferAttribute;
     posAttr.setXYZ(1, -0.08 + jitter, jitter, pullZ);
     posAttr.needsUpdate = true;
@@ -946,8 +1040,10 @@ export class ArcheryEngine {
     }
 
     const tiltZ = cfg.steadyingMode === 'level-lstick' ? -this.levelX * 0.45 : 0;
-    this.bowGroup.rotation.set(-this.aimPitch * 0.25, -this.aimYaw * 0.25, tiltZ + 0.08);
-    this.bowGroup.position.set(0.31 + draw01 * 0.025, -0.25 - draw01 * 0.02, -0.74);
+    const finalYaw = this.baseAimYaw + this.swayOffsetX;
+    const finalPitch = this.baseAimPitch + this.swayOffsetY;
+    this.bowGroup.rotation.set(-finalPitch * 0.25, -finalYaw * 0.25, tiltZ + 0.08);
+    this.bowGroup.position.set(0.31 + draw01 * 0.025 + this.swayOffsetX * 0.09, -0.25 - draw01 * 0.02 - this.swayOffsetY * 0.08, -0.74);
   }
 
   private updateTargets(dt: number): void {
@@ -976,6 +1072,19 @@ export class ArcheryEngine {
         t.plane.rotation.x = 0;
       }
     }
+  }
+
+  private notifyArrowResolved(): void {
+    this.resolvedArrowsCount++;
+    this.onArrowResolved?.({
+      shotsFired: this.shotsFired,
+      resolvedArrowsCount: this.resolvedArrowsCount,
+      score: this.score,
+      hitsCount: this.hitsCount,
+      goldenHitsCount: this.goldenHitsCount,
+      bestStreak: this.bestStreak,
+      avgPower: this.shotsFired > 0 ? Math.round(this.powerSum / this.shotsFired) : 0,
+    });
   }
 
   private updateArrows(
@@ -1026,7 +1135,6 @@ export class ArcheryEngine {
       for (const t of this.targets) {
         const tz = t.group.position.z;
         if (prevPos.z >= tz && arrow.pos.z <= tz) {
-          // Interpolate exact crossing point at z = tz
           const frac = (prevPos.z - tz) / Math.max(0.0001, prevPos.z - arrow.pos.z);
           const ix = prevPos.x + (arrow.pos.x - prevPos.x) * frac;
           const iy = prevPos.y + (arrow.pos.y - prevPos.y) * frac;
@@ -1045,6 +1153,7 @@ export class ArcheryEngine {
 
       if (hitHandled) {
         this.flyingArrows.splice(i, 1);
+        this.notifyArrowResolved();
         continue;
       }
 
@@ -1064,6 +1173,7 @@ export class ArcheryEngine {
         }
         this.emitScreenCallout('差一点！看准风向与 128 力度', '#64748b', arrow.pos);
         this.flyingArrows.splice(i, 1);
+        this.notifyArrowResolved();
       }
     }
   }
@@ -1091,7 +1201,6 @@ export class ArcheryEngine {
       this.spawnBurst(target.group.position, '#ef4444', 18);
       this.emitScreenCallout('💣 哎呀中计了！-30 分', '#ef4444', target.group.position);
       this.scene.remove(arrow.mesh);
-      // Remove hit decoy
       const idx = this.targets.indexOf(target);
       if (idx >= 0) {
         this.scene.remove(target.group);
@@ -1118,6 +1227,7 @@ export class ArcheryEngine {
     const points = Math.round(basePts * goldenFactor * goldTargetFactor * cfg.scoreMultiplier);
 
     this.hitsCount++;
+    if (arrow.wasGolden) this.goldenHitsCount++;
     this.streak++;
     if (this.streak > this.bestStreak) this.bestStreak = this.streak;
     this.score += points;

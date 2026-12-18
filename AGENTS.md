@@ -56,10 +56,11 @@
 | `17` | `uint8` | `battery_pct` | 电量（`0–100`，`0xFF` 未知） |
 | `18` | `uint8` | `gamepad_mode` | `0 = DS4`，`1 = XInput` |
 
-### 4. 防踩坑三条硬规范
+### 4. 防踩坑四条硬规范
 1. **`Capture` 去重**：在 macOS DS4 模式下，按 `Capture` 键会同时触发 `gamepad.buttons[17]` 和 WebHID `bit 11`。[stadiaInput.ts](src/input/stadiaInput.ts) 已在 `hidConnected === true` 时屏蔽 `buttons[17]`，请勿重复监听！
-2. **松开扳机的“平台锁定”**：玩家把 R2 稳在 `128` 后松开手指时，数值会瞬间从 `128 → 0`。绝对不能在归零瞬间读取瞬时值，必须读取松手前约 `60–145ms` 稳定平台期的数值（已由 `processAnalogTriggerRelease` 自动完成）。
-3. **无手柄兜底**：始终保留鼠标/键盘回退（左键蓄力松手放箭、右键=L3屏息、`V`=Assistant、`C`=Capture、`G`=造物主面板），方便先在笔记本上调试或部署后给亲友试玩。
+2. **`Assistant` 键说明与未配对兜底**：常规手柄瞄准/拉弓/截图已走 `Gamepad API`，**WebHID (`0xFF00`) 按钮仅用于解锁被系统吞掉的 `Assistant` 语音键与原始包监控**。如果现场一时未配对 WebHID，手柄上也可直接按住 **`△ / Y` 键 (`buttons[3]`)** 或键盘 **`V` 键**触发语音咒语（已做好自动去重）。
+3. **松开扳机的“平台锁定”**：玩家把 R2 稳在 `128` 后松开手指时，数值会瞬间从 `128 → 0`。绝对不能在归零瞬间读取瞬时值，必须读取松手前约 `60–145ms` 稳定平台期的数值（已由 `processAnalogTriggerRelease` 自动完成）。
+4. **鼠标瞄准默认关闭（防家长误触抢准星）**：`gameConfig.mouseControlEnabled` 默认为 `false`，确保家长移动鼠标或点键盘协战时不会抢走孩子手里 Stadia 右摇杆的准星；只有在无手柄调试时才通过左下角「无手柄？开启鼠标试玩」或 `G` 面板勾选打开。
 
 ---
 

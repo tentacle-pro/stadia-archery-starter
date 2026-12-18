@@ -23,6 +23,7 @@ export interface GameConfig {
   greedyTargetEnabled: boolean;
   decoyTargetEnabled: boolean;
   rumbleEnabled: boolean;
+  mouseControlEnabled: boolean;
   themeId: string;
 }
 
@@ -35,18 +36,19 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   releaseMode: 'release-r2',
   aimSensitivity: 1.0,
   stickDeadzone: 0.12,
-  swayAmplitude: 0.55,
+  swayAmplitude: 1.0,
   breathMaxSeconds: 2.6,
   gravity: 9.8,
   windStrength: 1.2,
   invisibleDarkWind: 0,
-  aimAssist: 0.08,
+  aimAssist: 0,
   ddaSabotage: 0,
   scoreMultiplier: 1.0,
   goldenBonusMultiplier: 2.0,
   greedyTargetEnabled: true,
   decoyTargetEnabled: true,
   rumbleEnabled: true,
+  mouseControlEnabled: false,
   themeId: 'default',
 };
 
@@ -69,7 +71,7 @@ export const DEMO_PRESETS: Record<DemoPresetId, DemoPreset> = {
       windStrength: 0,
       invisibleDarkWind: 0,
       ddaSabotage: 0,
-      swayAmplitude: 0.12,
+      swayAmplitude: 0.45,
       scoreMultiplier: 3.0,
       snapThreshold: 255,
     },
@@ -85,7 +87,7 @@ export const DEMO_PRESETS: Record<DemoPresetId, DemoPreset> = {
       windStrength: 2.4,
       invisibleDarkWind: 5.5,
       ddaSabotage: 2.2,
-      swayAmplitude: 1.15,
+      swayAmplitude: 1.45,
       scoreMultiplier: 1.0,
       snapThreshold: 232,
     },
@@ -97,11 +99,11 @@ export const DEMO_PRESETS: Record<DemoPresetId, DemoPreset> = {
     patch: {
       idealPower: 128,
       sweetTolerance: 18,
-      aimAssist: 0.12,
+      aimAssist: 0,
       windStrength: 1.0,
       invisibleDarkWind: 0,
       ddaSabotage: 0,
-      swayAmplitude: 0.5,
+      swayAmplitude: 1.0,
       scoreMultiplier: 1.0,
       snapThreshold: 244,
     },

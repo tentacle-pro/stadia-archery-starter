@@ -11,28 +11,31 @@
     />
     <meta
       name="description"
-      content="StadiaWave 0–255 线性扳机实时数值解剖与黄金 128 秘密后门演示页"
+      content="StadiaWave 0–255 线性扳机实时数值解剖与黄金 128 10箭挑战演示页"
     />
   </head>
   <body>
     <div class="stage-root">
       <canvas id="game-canvas"></canvas>
 
+      <div class="focus-vignette" id="focus-vignette"></div>
       <div class="callout-layer" id="callout-layer"></div>
       <div class="shutter-flash" id="shutter-flash"></div>
 
       <div class="hud-layer">
         <div class="top-bar">
           <div class="brand-pill">
-            <span class="brand-title">🏹 黄金 128 射箭挑战</span>
-            <span class="stat-chip">得分 <strong id="hud-score">0</strong></span>
+            <span class="brand-title">🏹 黄金 128 挑战</span>
+            <span class="stat-chip">选手 <strong id="hud-player-name">--</strong></span>
+            <span class="stat-chip">剩余箭 <strong id="hud-arrows-left">10/10</strong></span>
+            <span class="stat-chip sweet">回合总分 <strong id="hud-score">0</strong></span>
             <span class="stat-chip">连中 <strong id="hud-streak">0</strong></span>
             <span class="stat-chip" id="hud-wind-chip">🍃 微风 1.0</span>
           </div>
 
           <div class="action-group">
-            <button type="button" class="btn" id="btn-hid-connect">🎮 连接 StadiaWave</button>
-            <button type="button" class="btn" id="btn-reset-round">🔄 新一局</button>
+            <button type="button" class="btn" id="btn-hid-connect">🎙️ 开启 Assistant 键 (WebHID)</button>
+            <button type="button" class="btn" id="btn-reset-round">🔄 换人重赛</button>
             <a class="btn" href="./index.html">进入工作坊底座 →</a>
           </div>
         </div>
@@ -69,10 +72,13 @@
               stroke-dasharray="0 289"
             />
           </svg>
-          <div class="crosshair-ring"></div>
+          <div class="crosshair-ring" id="crosshair-ring"></div>
           <div class="crosshair-dot"></div>
-          <div class="breath-pill" id="breath-pill">
-            <div class="breath-fill" id="breath-fill"></div>
+          <div class="breath-hud" id="breath-hud">
+            <div class="breath-pill">
+              <div class="breath-fill" id="breath-fill"></div>
+            </div>
+            <div class="breath-label" id="breath-label">🫁 按住 L3 屏息稳弓</div>
           </div>
           <div class="level-bubble-box" id="level-bubble-box">
             <div class="level-bubble-dot" id="level-bubble-dot"></div>
@@ -80,14 +86,96 @@
         </div>
 
         <div class="bottom-bar">
-          <div class="version-tag" id="version-trigger" title="三击或按 G / L1+R1 掀开后台数值解剖舱">
-            <span>v1.0</span>
-            <span class="host-dot vip" id="host-mode-dot"></span>
-            <span id="input-source-label">鼠标/键盘体验模式</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <div class="version-tag" id="version-trigger" title="三击或按 G / L1+R1 掀开后台数值解剖舱">
+              <span>v1.0</span>
+              <span class="host-dot vip" id="host-mode-dot"></span>
+              <span id="input-source-label">等待手柄连接</span>
+            </div>
+            <button type="button" class="btn" id="btn-enable-mouse" style="font-size: 12px; padding: 4px 10px">
+              🖱️ 无手柄？开启鼠标试玩
+            </button>
           </div>
 
           <div class="brand-pill" style="font-size: 12px; color: var(--ink-muted)">
-            拉住 R2 / 鼠标左键至合适力道松开放箭 · 右摇杆瞄准 · L3 / 右键屏息
+            每局 10 箭 · R2 控力松手放箭 · 右摇杆瞄准 · L3 屏息稳弓
+          </div>
+        </div>
+      </div>
+
+      <!-- Pre-Round Start & Name Modal -->
+      <div class="modal-backdrop open" id="round-start-modal">
+        <div class="dialog-card">
+          <h2>🏹 黄金 128 · 10 箭挑战赛</h2>
+          <div class="slider-hint" style="font-size: 13px">
+            每人每局 <b>10 支箭</b>，系统会统计总分并计入现场 <b>Top 5 排行榜</b>！
+          </div>
+          <div class="name-input-row">
+            <input
+              type="text"
+              class="name-input"
+              id="player-name-input"
+              maxlength="16"
+              placeholder="输入本回合选手名字（如：爸爸 / 小明）"
+              autofocus
+            />
+            <button type="button" class="btn btn-primary" id="btn-start-round">🎯 开始 10 箭挑战</button>
+          </div>
+          <div class="leaderboard-box" id="start-top5-box" style="display: none">
+            <h4>🏆 现场 Top 5 排行榜</h4>
+            <div class="leaderboard-list" id="start-top5-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Round Over & Top 5 Leaderboard Modal -->
+      <div class="modal-backdrop" id="round-over-modal">
+        <div class="dialog-card">
+          <h2 id="over-headline">🏁 本回合结束！</h2>
+          <div class="round-summary-grid">
+            <div class="summary-kpi">
+              <div class="kpi-label">回合总分</div>
+              <div class="kpi-val" id="over-score" style="color: #059669">0</div>
+            </div>
+            <div class="summary-kpi">
+              <div class="kpi-label">命中箭数</div>
+              <div class="kpi-val" id="over-hits">0/10</div>
+            </div>
+            <div class="summary-kpi">
+              <div class="kpi-label">黄金 128 暴击</div>
+              <div class="kpi-val" id="over-golden">0</div>
+            </div>
+            <div class="summary-kpi">
+              <div class="kpi-label">平均力道 R2</div>
+              <div class="kpi-val" id="over-avg-power">0</div>
+            </div>
+          </div>
+          <div class="leaderboard-box">
+            <h4>🏆 现场 Top 5 排行榜</h4>
+            <div class="leaderboard-list" id="over-top5-list"></div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px">
+            <button type="button" class="btn" id="btn-play-again">🔄 本人再来一局</button>
+            <button type="button" class="btn btn-primary" id="btn-next-player">🎯 下一位选手</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WebHID Troubleshooting Modal -->
+      <div class="modal-backdrop" id="hid-help-modal">
+        <div class="dialog-card">
+          <h3>🎙️ 为什么没看到 StadiaWave 0xFF00 设备？</h3>
+          <div class="slider-hint" style="font-size: 13px">
+            基础瞄准、R2 控力、L3 屏息与 Capture 截图无需 WebHID 即可使用；WebHID 仅用于解锁 <b>Assistant 键</b>与 <b>Report 0x10 原始字节监控</b>。
+          </div>
+          <ol class="hid-help-list">
+            <li>确认 StadiaWave 适配器处于<b>单手柄模式</b>（若为 DS4 ×2 双手柄模式，固件会隐藏 <code>0xFF00</code>）。</li>
+            <li>请先<b>完全退出桌面端的 StadiaWave Companion</b>，避免占用 HID 通道。</li>
+            <li>如果不连 WebHID，也可直接按住手柄 <b>△ / Y 键</b> 或键盘 <b>V 键</b> 喊出魔法咒语！</li>
+          </ol>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
+            <button type="button" class="btn" id="btn-hid-broad-scan">🔍 扫描全部 0xFF00 接口</button>
+            <button type="button" class="btn btn-primary" id="btn-hid-help-close">知道了</button>
           </div>
         </div>
       </div>
@@ -136,23 +224,26 @@
                 😇 公平竞技模式
               </button>
             </div>
-            <button
-              type="button"
-              class="btn btn-primary"
-              id="btn-rematch"
-              style="width: 100%; justify-content: center; margin-top: 10px"
-            >
-              🔄 重置回合 · 请小选手上来复仇
-            </button>
+            <div style="display: flex; gap: 8px; margin-top: 10px">
+              <button type="button" class="btn btn-primary" id="btn-rematch" style="flex: 1; justify-content: center">
+                🔄 重置回合 · 请小选手复仇
+              </button>
+              <button type="button" class="btn" id="btn-clear-top5" title="清空 Top 5 排行榜记录">
+                🗑️ 清空榜单
+              </button>
+            </div>
           </div>
 
           <div id="demo-sliders-root"></div>
 
           <div class="panel-card">
             <h3>StadiaWave Report ID 0x10 硬件诊脉</h3>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-              <span class="slider-hint" id="hid-status-text">尚未连接 WebHID（可用手柄或点击连接）</span>
-              <button type="button" class="btn" id="btn-drawer-hid">连接 0xFF00</button>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+              <span class="slider-hint" id="hid-status-text">尚未连接 WebHID（仅用于解锁 Assistant 键与原始包监控）</span>
+              <div style="display: flex; gap: 6px">
+                <button type="button" class="btn" id="btn-drawer-hid">连接 0xFF00</button>
+                <button type="button" class="btn" id="btn-drawer-hid-broad">扫描全部</button>
+              </div>
             </div>
             <div class="hid-led-grid" id="hid-leds">
               <span class="led-pill" id="led-mode">模式: --</span>
