@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StadiaWave 亲子 3D 射箭工作坊底座 · 黄金 128</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23059669'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23fef3c7'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23ef4444'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23facc15'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Google StadiaWave + TypeScript + Three.js 亲子共创 3D 射箭小游戏底座"
+    />
+  </head>
+  <body>
+    <div class="stage-root">
+      <canvas id="game-canvas"></canvas>
+
+      <div class="callout-layer" id="callout-layer"></div>
+      <div class="shutter-flash" id="shutter-flash"></div>
+
+      <div class="hud-layer">
+        <div class="top-bar">
+          <div class="brand-pill">
+            <span class="brand-title">🏹 黄金 128 · 亲子森林射箭场</span>
+            <span class="stat-chip">总分 <strong id="hud-score">0</strong></span>
+            <span class="stat-chip">命中 <strong id="hud-hits">0/0</strong></span>
+            <span class="stat-chip sweet">连中 <strong id="hud-streak">0</strong></span>
+            <span class="stat-chip" id="hud-wind-chip">🍃 微风 1.2</span>
+          </div>
+
+          <div class="action-group">
+            <button type="button" class="btn" id="btn-hid-connect">🎮 连接 StadiaWave 增强</button>
+            <div class="voice-pill" id="voice-pill" title="按住手柄 Assistant 键或键盘 V 键喊出咒语">
+              <span id="voice-status">🎙️ 按住 Assistant / [V] 喊咒语</span>
+              <span class="voice-meter"><span class="voice-meter-fill" id="voice-meter-fill"></span></span>
+            </div>
+            <button type="button" class="btn" id="btn-capture">📸 拍立得 (C)</button>
+            <button type="button" class="btn btn-amber" id="btn-toggle-god">🎛️ 造物主调参 (G)</button>
+            <a class="btn" href="./demo.html">🔬 数值解剖演示</a>
+          </div>
+        </div>
+
+        <div class="crosshair-anchor" id="crosshair-anchor">
+          <svg class="tension-arc-svg" viewBox="0 0 112 112" aria-hidden="true">
+            <circle
+              cx="56"
+              cy="56"
+              r="46"
+              fill="none"
+              stroke="rgba(255,255,255,0.3)"
+              stroke-width="6"
+            />
+            <circle
+              id="tension-sweet-band"
+              cx="56"
+              cy="56"
+              r="46"
+              fill="none"
+              stroke="rgba(16,185,129,0.52)"
+              stroke-width="8"
+              stroke-dasharray="0 289"
+            />
+            <circle
+              id="tension-arc-fill"
+              cx="56"
+              cy="56"
+              r="46"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="6"
+              stroke-linecap="round"
+              stroke-dasharray="0 289"
+            />
+          </svg>
+          <div class="crosshair-ring"></div>
+          <div class="crosshair-dot"></div>
+          <div class="breath-pill" id="breath-pill">
+            <div class="breath-fill" id="breath-fill"></div>
+          </div>
+          <div class="level-bubble-box" id="level-bubble-box">
+            <div class="level-bubble-dot" id="level-bubble-dot"></div>
+          </div>
+        </div>
+
+        <div class="bottom-bar">
+          <div class="version-tag" id="version-tag">
+            <span class="host-dot fair"></span>
+            <span id="input-source-label">鼠标/键盘体验模式</span>
+            <span>·</span>
+            <span id="power-badge">R2: 0 / 255</span>
+          </div>
+
+          <div class="coop-dock" aria-label="家长键盘协战面板">
+            <span class="coop-label">👨‍👩‍👧 家长键盘协战</span>
+            <button type="button" class="btn" id="coop-1" data-coop="1">[1] 清风护盾</button>
+            <button type="button" class="btn" id="coop-2" data-coop="2">[2] 减速光环</button>
+            <button type="button" class="btn" id="coop-3" data-coop="3">[3] 刮一阵妖风</button>
+            <button type="button" class="btn" id="coop-4" data-coop="4">[4] 放顽皮假靶</button>
+            <button type="button" class="btn" id="coop-left" data-coop="left">[←] 移靶</button>
+            <button type="button" class="btn" id="coop-right" data-coop="right">[→] 移靶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- God Mode Panel Drawer -->
+      <aside class="drawer" id="god-drawer" aria-label="造物主调参面板">
+        <div class="drawer-header">
+          <div>
+            <h2>🎛️ 造物主调参面板 (God Mode)</h2>
+            <div class="slider-hint">拉动任意数值滑块，立刻观察 3D 世界里的手感变化！</div>
+          </div>
+          <button type="button" class="btn" id="btn-close-god">收起 (G)</button>
+        </div>
+        <div class="drawer-body">
+          <div class="panel-card">
+            <h3>语音魔法咒语表（按住 Assistant 键说出关键词）</h3>
+            <div class="slider-hint" style="line-height: 1.6">
+              💖 <b>“Save me / 救命 / 复活”</b>：下 2 箭超宽黄金区<br />
+              ❄️ <b>“定住 / 冰冻 / Freeze”</b>：移动靶子静止 6 秒<br />
+              🍃 <b>“顺风 / 风平浪静”</b>：吹散横风 8 秒<br />
+              ⚡ <b>“变大 / 超级巨箭”</b>：下 3 箭变为 2.4 倍巨箭<br />
+              🦁 <b>现场太吵喊不清？</b>大吼一声也能触发「狮吼冲击波」！
+            </div>
+          </div>
+          <div id="god-sliders-root"></div>
+          <button
+            type="button"
+            class="btn btn-primary"
+            id="btn-reset-game"
+            style="width: 100%; justify-content: center"
+          >
+            🔄 重置本局分数与靶场
+          </button>
+        </div>
+      </aside>
+
+      <!-- Polaroid Snapshot Modal -->
+      <div class="modal-backdrop" id="polaroid-modal">
+        <div class="polaroid-modal">
+          <h3 style="margin: 0; font-size: 16px">📸 Capture 高光拍立得</h3>
+          <img id="polaroid-preview" alt="射箭高光拍立得截图" />
+          <div class="polaroid-actions">
+            <button type="button" class="btn" id="btn-polaroid-close">继续游玩</button>
+            <a
+              class="btn btn-primary"
+              id="btn-polaroid-download"
+              download="stadia-archery-shot.png"
+              href="#"
+            >
+              ⬇️ 保存照片纪念
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
