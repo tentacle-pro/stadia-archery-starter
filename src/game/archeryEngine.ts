@@ -135,20 +135,20 @@ function createProceduralTargetTexture(kind: 'normal' | 'gold' | 'decoy'): THREE
   return tex;
 }
 
-function createGrassTexture(): THREE.CanvasTexture {
+function createNeutralGroundTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#68a649';
+  ctx.fillStyle = '#e8e8e8';
   ctx.fillRect(0, 0, 512, 512);
-  // Subtle sunlit lawn stripes
+  // Subtle alternating stripes that cleanly tint to grass, ice, stone, or wood
   for (let i = 0; i < 8; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(20,60,15,0.05)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)';
     ctx.fillRect(0, i * 64, 512, 64);
   }
   for (let i = 0; i < 240; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(195,235,120,0.22)' : 'rgba(55,115,35,0.2)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)';
     ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 7);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -197,6 +197,7 @@ export class ArcheryEngine {
 
   private texLoader = new THREE.TextureLoader();
   private loadedThemeId = '';
+  private themeBadgeImg: HTMLImageElement | null = null;
   private targetTextures: Record<'normal' | 'gold' | 'decoy', THREE.Texture> = {
     normal: createProceduralTargetTexture('normal'),
     gold: createProceduralTargetTexture('gold'),
@@ -318,7 +319,7 @@ export class ArcheryEngine {
     // Sunlit lawn floor
     const groundGeo = new THREE.PlaneGeometry(110, 110);
     const groundMat = new THREE.MeshStandardMaterial({
-      map: createGrassTexture(),
+      map: createNeutralGroundTexture(),
       roughness: 0.92,
       metalness: 0.0,
     });
@@ -481,7 +482,19 @@ export class ArcheryEngine {
     this.scene.fog = new THREE.FogExp2(theme.fogColor, 0.011);
 
     const groundMat = this.groundMesh.material as THREE.MeshStandardMaterial;
-    groundMat.color.set(theme.groundColor).lerp(new THREE.Color('#ffffff'), 0.55);
+    groundMat.color.set(theme.groundColor);
+
+    if (theme.badge) {
+      const img = new Image();
+      img.onload = () => {
+        if (this.loadedThemeId === theme.id) {
+          this.themeBadgeImg = img;
+        }
+      };
+      img.src = theme.badge;
+    } else {
+      this.themeBadgeImg = null;
+    }
 
     this.texLoader.load(
       theme.bg,
@@ -1398,10 +1411,19 @@ export class ArcheryEngine {
       670
     );
 
-    ctx.fillStyle = '#059669';
-    ctx.font = 'bold 18px ui-monospace, monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText('StadiaWave × 同构者亲子工作坊', card.width - pad, 670);
+    if (this.themeBadgeImg && this.themeBadgeImg.complete && this.themeBadgeImg.naturalWidth > 0) {
+      const bSize = 96;
+      ctx.drawImage(this.themeBadgeImg, card.width - pad - bSize + 10, 586, bSize, bSize);
+      ctx.fillStyle = '#059669';
+      ctx.font = 'bold 18px ui-monospace, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('StadiaWave × 同构者', card.width - pad - bSize - 6, 670);
+    } else {
+      ctx.fillStyle = '#059669';
+      ctx.font = 'bold 18px ui-monospace, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('StadiaWave × 同构者亲子工作坊', card.width - pad, 670);
+    }
 
     return card.toDataURL('image/png');
   }

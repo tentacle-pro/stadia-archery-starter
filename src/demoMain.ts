@@ -28,7 +28,13 @@ interface LeaderboardEntry {
   timestamp: number;
 }
 
-const config: GameConfig = { ...DEFAULT_GAME_CONFIG, ...DEMO_PRESETS.vip.patch };
+import { getThemeById } from './assets/themeRegistry';
+const urlTheme = new URLSearchParams(window.location.search).get('theme');
+const config: GameConfig = {
+  ...DEFAULT_GAME_CONFIG,
+  ...DEMO_PRESETS.vip.patch,
+  themeId: urlTheme ? getThemeById(urlTheme).id : DEFAULT_GAME_CONFIG.themeId,
+};
 let activePreset: DemoPresetId = 'vip';
 let drawerOpen = false;
 let currentPlayerName = '神射手';
@@ -191,12 +197,14 @@ const godPanel = new GodModePanel({
   container: slidersRoot,
   config,
   categories: ['backdoor', 'trigger', 'aim', 'physics'],
-  showThemePicker: false,
+  showThemePicker: true,
   onChange: () => {
     oscSweetRange.textContent = `${config.idealPower} ± ${config.sweetTolerance}`;
+    engine.applyTheme(config.themeId);
   },
   onReset: () => {
     applyPreset('fair', false);
+    engine.applyTheme(config.themeId);
   },
 });
 

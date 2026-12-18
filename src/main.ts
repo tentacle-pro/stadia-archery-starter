@@ -1,4 +1,5 @@
 import './ui/styles.css';
+import { getThemeById, THEMES } from './assets/themeRegistry';
 import { audioSynth } from './audio/audioSynth';
 import { DEFAULT_GAME_CONFIG, type GameConfig } from './config/gameConfig';
 import { ArcheryEngine, type FloatingCallout, type HudSnapshot } from './game/archeryEngine';
@@ -6,7 +7,11 @@ import { StadiaInputManager } from './input/stadiaInput';
 import { VoiceSpellController } from './input/voiceSpell';
 import { GodModePanel } from './ui/godModePanel';
 
-const config: GameConfig = { ...DEFAULT_GAME_CONFIG };
+const urlTheme = new URLSearchParams(window.location.search).get('theme');
+const config: GameConfig = {
+  ...DEFAULT_GAME_CONFIG,
+  themeId: urlTheme ? getThemeById(urlTheme).id : DEFAULT_GAME_CONFIG.themeId,
+};
 let drawerOpen = false;
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -14,6 +19,8 @@ const focusVignette = document.getElementById('focus-vignette') as HTMLElement;
 const calloutLayer = document.getElementById('callout-layer') as HTMLElement;
 const shutterFlash = document.getElementById('shutter-flash') as HTMLElement;
 
+const themeBadgeImg = document.getElementById('theme-badge-img') as HTMLImageElement;
+const quickThemeSelect = document.getElementById('quick-theme-select') as HTMLSelectElement;
 const hudScore = document.getElementById('hud-score') as HTMLElement;
 const hudHits = document.getElementById('hud-hits') as HTMLElement;
 const hudStreak = document.getElementById('hud-streak') as HTMLElement;
@@ -53,6 +60,41 @@ const polaroidPreview = document.getElementById('polaroid-preview') as HTMLImage
 const btnPolaroidClose = document.getElementById('btn-polaroid-close') as HTMLButtonElement;
 const btnPolaroidDownload = document.getElementById('btn-polaroid-download') as HTMLAnchorElement;
 
+function populateQuickThemeSelect(): void {
+  const groups = new Map<string, typeof THEMES>();
+  for (const theme of THEMES) {
+    const list = groups.get(theme.group) ?? [];
+    list.push(theme);
+    groups.set(theme.group, list);
+  }
+  groups.forEach((items, groupName) => {
+    const og = document.createElement('optgroup');
+    og.label = groupName;
+    for (const t of items) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `🎨 ${t.name}`;
+      og.appendChild(opt);
+    }
+    quickThemeSelect.appendChild(og);
+  });
+  quickThemeSelect.value = config.themeId;
+}
+
+function syncThemeChrome(): void {
+  const theme = getThemeById(config.themeId);
+  quickThemeSelect.value = theme.id;
+  if (theme.badge) {
+    themeBadgeImg.src = theme.badge;
+    themeBadgeImg.style.display = 'inline-block';
+  } else {
+    themeBadgeImg.style.display = 'none';
+  }
+}
+
+populateQuickThemeSelect();
+syncThemeChrome();
+
 function spawnCallout(c: FloatingCallout): void {
   const el = document.createElement('div');
   el.className = 'floating-callout';
@@ -70,11 +112,21 @@ const godPanel = new GodModePanel({
   categories: ['trigger', 'aim', 'physics', 'backdoor'],
   showThemePicker: true,
   onChange: () => {
+    syncThemeChrome();
     engine.applyTheme(config.themeId);
   },
   onReset: () => {
+    syncThemeChrome();
     engine.applyTheme(config.themeId);
   },
+});
+
+quickThemeSelect.addEventListener('change', () => {
+  config.themeId = quickThemeSelect.value;
+  godPanel.syncFromConfig();
+  syncThemeChrome();
+  engine.applyTheme(config.themeId);
+  quickThemeSelect.blur();
 });
 
 const engine = new ArcheryEngine({
@@ -102,7 +154,8 @@ function takePolaroidSnapshot(): void {
   audioSynth.playShutter();
   setTimeout(() => shutterFlash.classList.remove('active'), 110);
 
-  const dataUrl = engine.capturePolaroid('黄金 128 · 亲子森林射箭场');
+  const theme = getThemeById(config.themeId);
+  const dataUrl = engine.capturePolaroid(`黄金 128 · ${theme.name}`);
   polaroidPreview.src = dataUrl;
   btnPolaroidDownload.href = dataUrl;
   polaroidModal.classList.add('open');

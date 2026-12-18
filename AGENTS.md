@@ -72,7 +72,7 @@
 | `demo.html` / `src/demoMain.ts` | 开场 10 分钟数值解剖与秘密后门秀 | 保持可玩但非必要不动，现场演讲专用 |
 | `src/config/gameConfig.ts` | **全局数值中心** | 新增任何速度/难度/分数参数，顺手加进 `CONFIG_SLIDERS` 就能自动出现在面板里！ |
 | `src/config/spells.ts` | **Assistant 语音咒语表** | 新增孩子发明的中文/英文咒语关键词（按住 `Assistant` 说话即可触发） |
-| `src/assets/themeRegistry.ts` | **美术主题注册表** | 在 `THEMES` 数组新增主题包，指向 `public/assets/themes/<主题名>/` |
+| `src/assets/themeRegistry.ts` | **美术主题注册表** | 内置 9 套主题（`default`/`dragon`/`falcon`/`orange`/`candy`/`stadium`/`ice`/`lava`/`neon`），新增主题包指向 `public/assets/themes/<主题名>/` |
 | `src/game/archeryEngine.ts` | Three.js 3D 靶场、抛物线与判定引擎 | 修改靶子行为、加 Boss、改得分规则、增加新特效 |
 | `src/input/stadiaInput.ts` | StadiaWave 硬件融合与扳机检测 | 通常不需要动 |
 | `src/input/voiceSpell.ts` | 浏览器语音识别 + 噪杂环境狮吼音量兜底 | 通常不需要动 |
@@ -81,12 +81,13 @@
 ### Three.js 3D 坐标与素材规范
 - **坐标系约定**：
   - 摄像机位于 `(0, 1.85, +10)`，朝 `-Z` 方向望向靶场；
-  - 靶子放置在 `z = -14` 到 `-28` 之间，左右范围 `x = [-7.5, +7.5]`，高度 `y = [1.4, 3.8]`；
+  - 靶子放置在 `z = -21` 到 `-28` 之间，左右范围 `x = [-7.5, +7.5]`，高度 `y = [1.4, 3.8]`；
   - 背景大图位于 `z = -48`。
 - **2.5D 立牌靶子（推荐用图不用硬写 3D 模型）**：
   - 游戏内靶子是立在 3D 空间里的透明底 PNG 平面（就像纸片马里奥），既能贴孩子自己的涂鸦，也能让 3D 箭真正扎在靶面上随靶子一起晃动！
 - **静态资源路径铁律**：
   - 所有图片/音效都放到 `public/assets/...` 下，代码中一律使用**相对路径 `./assets/...`**（**严禁写 `/assets/...` 绝对路径**，否则部分静态托管子路径会 404）。
+  - 主题文件夹规范与全量列表详见 [public/assets/themes/README.md](public/assets/themes/README.md)。
 
 ---
 

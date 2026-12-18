@@ -25,6 +25,11 @@
       <div class="hud-layer">
         <div class="top-bar">
           <div class="brand-pill">
+            <img
+              id="theme-badge-img"
+              alt="主题徽章"
+              style="width: 24px; height: 24px; object-fit: contain; display: none"
+            />
             <span class="brand-title">🏹 黄金 128 · 亲子森林射箭场</span>
             <span class="stat-chip">总分 <strong id="hud-score">0</strong></span>
             <span class="stat-chip">命中 <strong id="hud-hits">0/0</strong></span>
@@ -33,6 +38,13 @@
           </div>
 
           <div class="action-group">
+            <select
+              id="quick-theme-select"
+              class="btn"
+              title="快速切换靶场美术主题"
+              aria-label="切换游戏主题"
+              style="padding-right: 10px"
+            ></select>
             <button type="button" class="btn" id="btn-hid-connect">🎙️ 开启 Assistant 语音键 (WebHID)</button>
             <div class="voice-pill" id="voice-pill" title="按住手柄 Assistant / △(Y) 或键盘 V 键喊出咒语">
               <span id="voice-status">🎙️ 按住 Assistant / △(Y) / [V] 喊咒语</span>

@@ -118,12 +118,23 @@ export class GodModePanel {
       themeWrap.innerHTML = `<div class="slider-hint" style="margin-bottom:4px">美术主题包 (public/assets/themes/)</div>`;
       const themeSel = document.createElement('select');
       themeSel.className = 'select-field';
+      const groups = new Map<string, typeof THEMES>();
       for (const theme of THEMES) {
-        const opt = document.createElement('option');
-        opt.value = theme.id;
-        opt.textContent = `${theme.name} (${theme.id})`;
-        themeSel.appendChild(opt);
+        const list = groups.get(theme.group) ?? [];
+        list.push(theme);
+        groups.set(theme.group, list);
       }
+      groups.forEach((items, groupName) => {
+        const og = document.createElement('optgroup');
+        og.label = groupName;
+        for (const theme of items) {
+          const opt = document.createElement('option');
+          opt.value = theme.id;
+          opt.textContent = `${theme.name} (${theme.id})`;
+          og.appendChild(opt);
+        }
+        themeSel.appendChild(og);
+      });
       themeSel.value = this.config.themeId;
       themeSel.addEventListener('change', () => {
         this.config.themeId = themeSel.value;
