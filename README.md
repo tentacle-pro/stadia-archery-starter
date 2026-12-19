@@ -49,6 +49,12 @@
 
 ---
 
+## 发布到工作坊作品墙
+
+首次复制 .publish.example 为 .publish.local，填好主办方发给本组的队伍号、口令和作品昵称。之后运行 **npm run publish**，终端会返回稳定的试玩链接。第 5 页幻灯片会从作品墙自动加载最新作品。
+
+主办方的 Cloudflare 部署步骤见 [发布网关说明](publish/README.md)。
+
 ## 构建与部署到 Cloudflare Pages
 
 ```bash

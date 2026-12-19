@@ -16,7 +16,9 @@ import { StadiaInputManager } from './input/stadiaInput';
 import { GodModePanel } from './ui/godModePanel';
 
 const MAX_ARROWS = 10;
-const TOP5_STORAGE_KEY = 'stadia_demo_top5_v1';
+const projectSlug = /^\/p\/([a-z0-9-]+)\//.exec(location.pathname)?.[1];
+// Scope to the team so publishing a new revision keeps its leaderboard.
+const TOP5_STORAGE_KEY = projectSlug ? 'stadia_demo_top5_v1:' + projectSlug : 'stadia_demo_top5_v1';
 
 interface LeaderboardEntry {
   id: string;

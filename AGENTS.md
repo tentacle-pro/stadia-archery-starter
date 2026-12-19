@@ -1,7 +1,7 @@
 # AGENTS.md — StadiaWave 亲子 3D 射箭共创工作坊（DeepSeek Harness 编程智能体指南）
 
 欢迎来到 **「同构者 · 亲子 Vibe-Coding 工作坊」**！
-你正在协助一组 **家长 + 孩子（主力 10–13 岁，部分家庭还有 6 岁以下小宝）**，在 3 小时内把他们的脑洞变成一个真正用 **Google Stadia 手柄 + StadiaWave ESP32 适配器** 游玩的 **TypeScript + Three.js** 网页小游戏，并发布到 Cloudflare Pages。
+你正在协助一组 **家长 + 孩子（主力 10–13 岁，部分家庭还有 6 岁以下小宝）**，在 3 小时内把他们的脑洞变成一个真正用 **Google Stadia 手柄 + StadiaWave ESP32 适配器** 游玩的 **TypeScript + Three.js** 网页小游戏，并发布到 BuilderClub 作品墙。
 
 ---
 
@@ -106,11 +106,10 @@
 
 ---
 
-## 五、发布上线到 Cloudflare Pages
+## 五、发布作品
 
-```bash
-npm run build
-npx wrangler pages deploy dist --project-name <本组英文代号>
-```
+家长第一次将 .publish.example 复制为 .publish.local，填好卡片上的队伍号及口令。作品名和作者可用公开昵称。
 
-构建产物位于 `dist/`，发布后会立刻得到一个 `https://<本组英文代号>.pages.dev` 网址，手机扫码或发群里即可立即试玩（在支持 WebHID 和麦克风的电脑 Chrome/Edge 打开即可插上手柄开玩！）。
+听到「帮我发布最新版」时，运行 npm run publish 并回报终端给出的试玩链接。脚本会构建并增量上传。不要在回复、游戏源代码或 Git 中显示口令。遇到 401 时请主办方核对卡片。
+
+使用 localStorage 保存游戏数据时，按 /p/<队伍号>/ 中的队伍号给键名加命名空间。不要使用包含发布版本号的完整 pathname，避免更新后读不到旧存档。

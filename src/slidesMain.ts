@@ -6,7 +6,7 @@ const PRESENTER_NOTES = [
   '【0:12 讲 2 分钟】用“复活电子垃圾”点燃孩子极客掌控感。可以在现场直接捏住 Stadia R2 扳机（或拖滑块），演示 0→128 黄金绿带→244+ 断弦的线性变化，破除“使劲按就赢”的肌肉惯性。',
   '【0:15 讲 2 分钟】这页主要说给家长听：管住手、别代劳，把决定权和挑刺权还给孩子；AI 没有手、摸不到扳机弹簧，所以必须由孩子做最终验证者。',
   '【0:20–2:15 常驻投影】共创两小时就定格在这一页！孩子可以直接指着下方 9 套主题图挑自己最喜欢的一套，家长抬头就能看到快捷键防坑条，极大减少现场重复提问。',
-  '【2:45–3:00 围坐 15 分钟】把 5 组家庭的 pages.dev 链接填进右侧作品墙逐一投屏试玩，再用左侧 4 张卡片进行亲子“双向采访”（记得让孩子也采访爸妈！）。',
+  '【2:45–3:00 围坐 15 分钟】刷新右侧作品墙逐一投屏试玩，再用左侧 4 张卡片进行亲子“双向采访”（记得让孩子也采访爸妈！）。',
 ];
 
 const SHOWCASE_STORAGE_KEY = 'stadia_slides_showcase_v1';
@@ -269,3 +269,33 @@ const initialHash = Number(window.location.hash.replace('#', ''));
 goToSlide(initialHash >= 1 && initialHash <= slides.length ? initialHash - 1 : 0);
 updateR2Visual(sliderPower, false);
 requestAnimationFrame(pollGamepadForDeck);
+
+const liveShowcase = document.querySelector('#live-showcase');
+async function refreshGallery(): Promise<void> {
+  if (!liveShowcase || !liveShowcase.getClientRects().length) return;
+  try {
+    const response = await fetch('https://builderclub.io/p/projects.json', {
+      cache: 'no-store', signal: AbortSignal.timeout(5000)
+    });
+    if (!response.ok) throw new Error('Gallery unavailable');
+    const { projects } = await response.json();
+    const links = projects.slice(0, 5).flatMap((project: { title: string; author: string; url: string }) => {
+      const url = new URL(project.url);
+      if (url.origin !== 'https://builderclub.io' || !/^\/p\/[a-z0-9-]+\/$/.test(url.pathname)) return [];
+      const link = document.createElement('a');
+      link.className = 'btn btn-sm btn-emerald';
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = [project.title, project.author].filter(Boolean).join(' · ') + ' ↗';
+      return [link];
+    });
+    liveShowcase.replaceChildren(...(links.length ? links : [document.createTextNode('等待第一组发布…')]));
+  } catch {
+    if (!liveShowcase.childNodes.length) liveShowcase.textContent = '暂未连上作品墙，可手填链接。';
+  }
+}
+if (liveShowcase) {
+  new IntersectionObserver(([entry]) => { if (entry.isIntersecting) void refreshGallery(); }).observe(liveShowcase);
+  setInterval(() => void refreshGallery(), 10000);
+}
