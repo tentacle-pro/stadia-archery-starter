@@ -7,6 +7,22 @@ export const STADIA_HID_FILTERS: HIDDeviceFilter[] = [
   { vendorId: 0x1209, productId: 0x57a2, usagePage: 0xff00 }, // Remote 遥控模式
 ];
 
+export type StadiaButtonName =
+  | 'a'
+  | 'b'
+  | 'x'
+  | 'y'
+  | 'l1'
+  | 'r1'
+  | 'l3'
+  | 'r3'
+  | 'select'
+  | 'start'
+  | 'dpadUp'
+  | 'dpadDown'
+  | 'dpadLeft'
+  | 'dpadRight';
+
 export interface HidReport0x10Snapshot {
   protoVer: number;
   seq: number;
@@ -46,21 +62,36 @@ export interface StadiaInputState {
   rx: number; // -1..1
   ry: number; // -1..1
 
+  // Digital buttons
+  aHeld: boolean;
+  bHeld: boolean;
+  xHeld: boolean;
+  yHeld: boolean;
   l1Held: boolean;
   r1Held: boolean;
   l3Held: boolean;
+  r3Held: boolean;
+  selectHeld: boolean;
+  startHeld: boolean;
+  dpadUp: boolean;
+  dpadDown: boolean;
+  dpadLeft: boolean;
+  dpadRight: boolean;
+  gamepadCaptureRaw: boolean;
   assistantHeld: boolean;
   captureHeld: boolean;
+
+  // Analog trigger helpers
   inSweetSpot: boolean;
   lockedPreviewPower: number;
 }
 
 export interface StadiaInputCallbacks {
-  onShoot?: (power: number, usedPlateauLock: boolean) => void;
+  onTriggerRelease?: (power: number, usedPlateauLock: boolean) => void;
+  onButtonDown?: (button: StadiaButtonName) => void;
   onAssistantDown?: () => void;
   onAssistantUp?: () => void;
   onCapture?: () => void;
-  onBackdoorToggle?: () => void;
   onToggleGodPanel?: () => void;
 }
 
@@ -76,10 +107,27 @@ function applyDeadzone(val: number, dz: number): number {
   return Math.sign(val) * Math.min(1, scaled);
 }
 
+const DIGITAL_KEYS: StadiaButtonName[] = [
+  'a',
+  'b',
+  'x',
+  'y',
+  'l1',
+  'r1',
+  'l3',
+  'r3',
+  'select',
+  'start',
+  'dpadUp',
+  'dpadDown',
+  'dpadLeft',
+  'dpadRight',
+];
+
 export class StadiaInputManager {
   private callbacks: StadiaInputCallbacks = {};
   private getConfig: () => GameConfig;
-  private canvas: HTMLCanvasElement;
+  private canvas: HTMLCanvasElement | null;
 
   private hidDevice: HIDDevice | null = null;
   private hidReport: HidReport0x10Snapshot | null = null;
@@ -94,14 +142,26 @@ export class StadiaInputManager {
   private lockedPreviewPower = 0;
 
   // Edge detection states
-  private prevL1 = false;
-  private prevR1 = false;
+  private prevButtons: Record<StadiaButtonName, boolean> = {
+    a: false,
+    b: false,
+    x: false,
+    y: false,
+    l1: false,
+    r1: false,
+    l3: false,
+    r3: false,
+    select: false,
+    start: false,
+    dpadUp: false,
+    dpadDown: false,
+    dpadLeft: false,
+    dpadRight: false,
+  };
   private prevComboL1R1 = false;
   private prevGamepadCapture = false;
   private prevGamepadAssistantFallback = false;
-  private lastL1TapAt = 0;
-  private lastFTapAt = 0;
-  private shootingBlocked = false;
+  private triggerBlocked = false;
 
   // Mouse & keyboard fallback (disabled unless mouseControlEnabled === true)
   private mouseAimX = 0;
@@ -132,16 +192,32 @@ export class StadiaInputManager {
     ly: 0,
     rx: 0,
     ry: 0,
+    aHeld: false,
+    bHeld: false,
+    xHeld: false,
+    yHeld: false,
     l1Held: false,
     r1Held: false,
     l3Held: false,
+    r3Held: false,
+    selectHeld: false,
+    startHeld: false,
+    dpadUp: false,
+    dpadDown: false,
+    dpadLeft: false,
+    dpadRight: false,
+    gamepadCaptureRaw: false,
     assistantHeld: false,
     captureHeld: false,
     inSweetSpot: false,
     lockedPreviewPower: 0,
   };
 
-  constructor(canvas: HTMLCanvasElement, getConfig: () => GameConfig, callbacks: StadiaInputCallbacks) {
+  constructor(
+    canvas: HTMLCanvasElement | null,
+    getConfig: () => GameConfig,
+    callbacks: StadiaInputCallbacks = {}
+  ) {
     this.canvas = canvas;
     this.getConfig = getConfig;
     this.callbacks = callbacks;
@@ -154,8 +230,8 @@ export class StadiaInputManager {
     this.callbacks = callbacks;
   }
 
-  setShootingBlocked(blocked: boolean): void {
-    this.shootingBlocked = blocked;
+  setTriggerBlocked(blocked: boolean): void {
+    this.triggerBlocked = blocked;
     if (blocked) {
       this.mouseLeftHeld = false;
       this.virtualR2 = 0;
@@ -172,10 +248,12 @@ export class StadiaInputManager {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
 
-    this.canvas.addEventListener('pointermove', this.handlePointerMove);
-    this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    if (this.canvas) {
+      this.canvas.addEventListener('pointermove', this.handlePointerMove);
+      this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+      this.canvas.addEventListener('contextmenu', this.handleContextMenu);
+    }
     window.addEventListener('pointerup', this.handlePointerUp);
-    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
 
     if (navigator.hid) {
       navigator.hid.addEventListener('disconnect', this.handleHidDisconnect);
@@ -188,10 +266,12 @@ export class StadiaInputManager {
     window.removeEventListener('gamepaddisconnected', this.handleGamepadDisconnected);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
-    this.canvas.removeEventListener('pointermove', this.handlePointerMove);
-    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    if (this.canvas) {
+      this.canvas.removeEventListener('pointermove', this.handlePointerMove);
+      this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+      this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
+    }
     window.removeEventListener('pointerup', this.handlePointerUp);
-    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     if (navigator.hid) {
       navigator.hid.removeEventListener('disconnect', this.handleHidDisconnect);
     }
@@ -217,6 +297,7 @@ export class StadiaInputManager {
       this.hidReport = null;
       this.state.hidConnected = false;
       this.state.hidDeviceName = '';
+      this.state.hidPacketRateHz = 0;
       this.state.hidReport = null;
       this.state.assistantHeld = false;
       this.state.captureHeld = false;
@@ -371,7 +452,7 @@ export class StadiaInputManager {
   };
 
   private handlePointerMove = (ev: PointerEvent): void => {
-    if (!this.getConfig().mouseControlEnabled) return;
+    if (!this.getConfig().mouseControlEnabled || !this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
@@ -383,7 +464,7 @@ export class StadiaInputManager {
 
   private handlePointerDown = (ev: PointerEvent): void => {
     audioSynth.unlock();
-    if (!this.getConfig().mouseControlEnabled || this.shootingBlocked) return;
+    if (!this.getConfig().mouseControlEnabled || this.triggerBlocked) return;
     this.mouseActive = true;
     this.handlePointerMove(ev);
     if (ev.button === 0) {
@@ -398,13 +479,18 @@ export class StadiaInputManager {
     if (ev.button === 0 && this.mouseLeftHeld) {
       this.mouseLeftHeld = false;
       const cfg = this.getConfig();
-      if (!this.shootingBlocked && cfg.mouseControlEnabled && cfg.releaseMode === 'release-r2' && this.virtualR2 >= 24) {
+      if (
+        !this.triggerBlocked &&
+        cfg.mouseControlEnabled &&
+        cfg.triggerReleaseMode === 'release-r2' &&
+        this.virtualR2 >= 24
+      ) {
         const power = Math.round(this.virtualR2);
         this.virtualR2 = 0;
         this.triggerHistory = [];
         this.hasArmedDraw = false;
         this.peakSinceDraw = 0;
-        this.callbacks.onShoot?.(power, false);
+        this.callbacks.onTriggerRelease?.(power, false);
       } else {
         this.virtualR2 = 0;
       }
@@ -431,23 +517,6 @@ export class StadiaInputManager {
 
     if (ev.repeat) return;
 
-    // Backdoor toggle shortcuts: Shift+B OR double-tap F
-    if (ev.shiftKey && code === 'KeyB') {
-      ev.preventDefault();
-      this.callbacks.onBackdoorToggle?.();
-      return;
-    }
-    if (code === 'KeyF') {
-      const now = performance.now();
-      if (now - this.lastFTapAt < 420) {
-        this.lastFTapAt = 0;
-        this.callbacks.onBackdoorToggle?.();
-      } else {
-        this.lastFTapAt = now;
-      }
-      return;
-    }
-
     // God mode panel toggle: G
     if (code === 'KeyG') {
       ev.preventDefault();
@@ -455,7 +524,7 @@ export class StadiaInputManager {
       return;
     }
 
-    // Voice Spell keyboard fallback: V
+    // Voice command keyboard fallback: V
     if (code === 'KeyV') {
       this.state.assistantHeld = true;
       this.callbacks.onAssistantDown?.();
@@ -469,9 +538,14 @@ export class StadiaInputManager {
     }
 
     // Tap-to-fire keyboard fallback: Space when in tap-r1 mode
-    if (!this.shootingBlocked && code === 'Space' && this.getConfig().releaseMode === 'tap-r1' && this.state.r2Raw >= 24) {
+    if (
+      !this.triggerBlocked &&
+      code === 'Space' &&
+      this.getConfig().triggerReleaseMode === 'tap-r1' &&
+      this.state.r2Raw >= 24
+    ) {
       ev.preventDefault();
-      this.callbacks.onShoot?.(this.state.r2Raw, false);
+      this.callbacks.onTriggerRelease?.(this.state.r2Raw, false);
     }
   };
 
@@ -536,11 +610,25 @@ export class StadiaInputManager {
     let ly = 0;
     let rx = 0;
     let ry = 0;
-    let l1Held = false;
-    let r1Held = false;
-    let l3Held = false;
     let gpCapture = false;
     let gpAssistantFallback = false;
+
+    const buttonsNow: Record<StadiaButtonName, boolean> = {
+      a: false,
+      b: false,
+      x: false,
+      y: false,
+      l1: false,
+      r1: false,
+      l3: false,
+      r3: false,
+      select: false,
+      start: false,
+      dpadUp: false,
+      dpadDown: false,
+      dpadLeft: false,
+      dpadRight: false,
+    };
 
     if (pad) {
       this.state.gamepadConnected = true;
@@ -551,11 +639,22 @@ export class StadiaInputManager {
       rx = applyDeadzone(pad.axes[2] ?? 0, cfg.stickDeadzone);
       ry = applyDeadzone(pad.axes[3] ?? 0, cfg.stickDeadzone);
 
-      l1Held = Boolean(pad.buttons[4]?.pressed);
-      r1Held = Boolean(pad.buttons[5]?.pressed);
-      l3Held = Boolean(pad.buttons[10]?.pressed);
+      buttonsNow.a = Boolean(pad.buttons[0]?.pressed);
+      buttonsNow.b = Boolean(pad.buttons[1]?.pressed);
+      buttonsNow.x = Boolean(pad.buttons[2]?.pressed);
+      buttonsNow.y = Boolean(pad.buttons[3]?.pressed);
+      buttonsNow.l1 = Boolean(pad.buttons[4]?.pressed);
+      buttonsNow.r1 = Boolean(pad.buttons[5]?.pressed);
+      buttonsNow.select = Boolean(pad.buttons[8]?.pressed);
+      buttonsNow.start = Boolean(pad.buttons[9]?.pressed);
+      buttonsNow.l3 = Boolean(pad.buttons[10]?.pressed);
+      buttonsNow.r3 = Boolean(pad.buttons[11]?.pressed);
+      buttonsNow.dpadUp = Boolean(pad.buttons[12]?.pressed);
+      buttonsNow.dpadDown = Boolean(pad.buttons[13]?.pressed);
+      buttonsNow.dpadLeft = Boolean(pad.buttons[14]?.pressed);
+      buttonsNow.dpadRight = Boolean(pad.buttons[15]?.pressed);
       gpCapture = Boolean(pad.buttons[17]?.pressed);
-      gpAssistantFallback = Boolean(pad.buttons[3]?.pressed); // Y / Triangle fallback when WebHID isn't connected
+      gpAssistantFallback = buttonsNow.y; // Y / Triangle fallback when WebHID isn't connected
 
       l2Raw = Math.round((pad.buttons[6]?.value ?? 0) * 255);
       r2Raw = Math.round((pad.buttons[7]?.value ?? 0) * 255);
@@ -589,14 +688,14 @@ export class StadiaInputManager {
 
       if (cfg.mouseControlEnabled) {
         this.state.sourceLabel = '鼠标/键盘模拟模式';
-        if (this.mouseLeftHeld && !this.shootingBlocked) {
+        if (this.mouseLeftHeld && !this.triggerBlocked) {
           const rampRate = this.shiftHeld ? 42 : 165;
           this.virtualR2 = Math.min(255, this.virtualR2 + rampRate * dt);
         } else {
           this.virtualR2 = 0;
         }
         r2Raw = Math.round(this.virtualR2);
-        l3Held = this.mouseRightHeld || this.keysHeld.has('ShiftRight');
+        buttonsNow.l3 = this.mouseRightHeld || this.keysHeld.has('ShiftRight');
 
         if (this.mouseActive) {
           rx = this.mouseAimX;
@@ -606,13 +705,22 @@ export class StadiaInputManager {
         this.state.sourceLabel = '等待手柄连接';
         this.virtualR2 = 0;
         r2Raw = 0;
-        l3Held = this.keysHeld.has('ShiftRight');
+        buttonsNow.l3 = this.keysHeld.has('ShiftRight');
       }
 
-      if (this.keysHeld.has('KeyA')) lx -= 1;
-      if (this.keysHeld.has('KeyD')) lx += 1;
-      if (this.keysHeld.has('KeyW')) ly -= 1;
-      if (this.keysHeld.has('KeyS')) ly += 1;
+      if (this.keysHeld.has('KeyA') || this.keysHeld.has('ArrowLeft')) lx -= 1;
+      if (this.keysHeld.has('KeyD') || this.keysHeld.has('ArrowRight')) lx += 1;
+      if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) ly -= 1;
+      if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) ly += 1;
+      if (this.keysHeld.has('KeyQ')) l2Raw = Math.max(l2Raw, 180);
+    }
+
+    // Fire digital rising-edge callbacks
+    for (const btn of DIGITAL_KEYS) {
+      if (buttonsNow[btn] && !this.prevButtons[btn]) {
+        this.callbacks.onButtonDown?.(btn);
+      }
+      this.prevButtons[btn] = buttonsNow[btn];
     }
 
     // Deduplicated macOS DS4 Capture fallback ONLY when WebHID is NOT connected
@@ -621,7 +729,7 @@ export class StadiaInputManager {
     }
     this.prevGamepadCapture = gpCapture;
 
-    // Fallback Voice Spell button (Y / Triangle) ONLY when WebHID is NOT connected
+    // Fallback Voice Command button (Y / Triangle) ONLY when WebHID is NOT connected
     if (!this.state.hidConnected) {
       if (gpAssistantFallback && !this.prevGamepadAssistantFallback) {
         this.state.assistantHeld = true;
@@ -633,60 +741,73 @@ export class StadiaInputManager {
     }
     this.prevGamepadAssistantFallback = gpAssistantFallback;
 
-    // L1 & R1 combo / stealth double-tap L1 detection
-    const l1Rising = l1Held && !this.prevL1;
-    const r1Rising = r1Held && !this.prevR1;
-    const comboNow = l1Held && r1Held;
-
+    // L1 + R1 combo opens God Mode tuning panel
+    const comboNow = buttonsNow.l1 && buttonsNow.r1;
     if (comboNow && !this.prevComboL1R1) {
-      this.lastL1TapAt = 0; // Suppress double-tap when executing L1+R1 combo
       this.callbacks.onToggleGodPanel?.();
-    } else if (l1Rising && !r1Held) {
-      if (now - this.lastL1TapAt < 420) {
-        this.lastL1TapAt = 0;
-        this.callbacks.onBackdoorToggle?.();
-      } else {
-        this.lastL1TapAt = now;
-      }
     }
 
     // Tap-R1 release mode
-    if (!this.shootingBlocked && cfg.releaseMode === 'tap-r1' && r1Rising && !l1Held && r2Raw >= 24) {
+    if (
+      !this.triggerBlocked &&
+      cfg.triggerReleaseMode === 'tap-r1' &&
+      buttonsNow.r1 &&
+      !buttonsNow.l1 &&
+      !this.prevComboL1R1 &&
+      r2Raw >= 24 &&
+      !this.waitingForFullRelease
+    ) {
       this.waitingForFullRelease = true;
       this.hasArmedDraw = false;
-      this.callbacks.onShoot?.(r2Raw, false);
+      this.callbacks.onTriggerRelease?.(r2Raw, false);
     }
-
-    this.prevL1 = l1Held;
-    this.prevR1 = r1Held;
     this.prevComboL1R1 = comboNow;
 
     // Plateau-Locked Analog Trigger Release Detector (when physical gamepad/HID active)
-    if (!this.shootingBlocked && (pad || hidFresh)) {
-      this.processAnalogTriggerRelease(now, r2Raw, cfg.releaseMode);
-    } else if (!cfg.mouseControlEnabled || this.shootingBlocked) {
+    if (!this.triggerBlocked && (pad || hidFresh)) {
+      this.processAnalogTriggerRelease(now, r2Raw, cfg.triggerReleaseMode);
+    } else if (!cfg.mouseControlEnabled || this.triggerBlocked) {
       this.lockedPreviewPower = 0;
     } else {
       this.lockedPreviewPower = r2Raw;
     }
 
-    this.state.r2Raw = this.shootingBlocked ? 0 : r2Raw;
+    this.state.r2Raw = this.triggerBlocked ? 0 : r2Raw;
     this.state.l2Raw = l2Raw;
-    this.state.lx = lx;
-    this.state.ly = ly;
-    this.state.rx = rx;
-    this.state.ry = ry;
-    this.state.l1Held = l1Held;
-    this.state.r1Held = r1Held;
-    this.state.l3Held = l3Held;
+    this.state.lx = Math.max(-1, Math.min(1, lx));
+    this.state.ly = Math.max(-1, Math.min(1, ly));
+    this.state.rx = Math.max(-1, Math.min(1, rx));
+    this.state.ry = Math.max(-1, Math.min(1, ry));
+
+    this.state.aHeld = buttonsNow.a;
+    this.state.bHeld = buttonsNow.b;
+    this.state.xHeld = buttonsNow.x;
+    this.state.yHeld = buttonsNow.y;
+    this.state.l1Held = buttonsNow.l1;
+    this.state.r1Held = buttonsNow.r1;
+    this.state.l3Held = buttonsNow.l3;
+    this.state.r3Held = buttonsNow.r3;
+    this.state.selectHeld = buttonsNow.select;
+    this.state.startHeld = buttonsNow.start;
+    this.state.dpadUp = buttonsNow.dpadUp;
+    this.state.dpadDown = buttonsNow.dpadDown;
+    this.state.dpadLeft = buttonsNow.dpadLeft;
+    this.state.dpadRight = buttonsNow.dpadRight;
+    this.state.gamepadCaptureRaw = gpCapture;
     this.state.lockedPreviewPower = this.lockedPreviewPower;
     this.state.inSweetSpot =
-      !this.shootingBlocked && r2Raw >= 24 && Math.abs(r2Raw - cfg.idealPower) <= cfg.sweetTolerance;
+      !this.triggerBlocked &&
+      r2Raw >= 24 &&
+      Math.abs(r2Raw - cfg.triggerSweetCenter) <= cfg.triggerSweetTolerance;
 
     return this.state;
   }
 
-  private processAnalogTriggerRelease(now: number, r2: number, releaseMode: GameConfig['releaseMode']): void {
+  private processAnalogTriggerRelease(
+    now: number,
+    r2: number,
+    releaseMode: GameConfig['triggerReleaseMode']
+  ): void {
     if (this.waitingForFullRelease) {
       if (r2 < 14) {
         this.waitingForFullRelease = false;
@@ -710,7 +831,7 @@ export class StadiaInputManager {
       }
     }
 
-    // Estimate stable plateau value ~75-130ms ago so releasing the spring doesn't lose the 128 hold!
+    // Estimate stable plateau value ~60-145ms ago so spring release doesn't drop to 0!
     const plateauSamples = this.triggerHistory.filter((s) => now - s.t >= 60 && now - s.t <= 145);
     if (plateauSamples.length > 0) {
       const sorted = plateauSamples.map((s) => s.v).sort((a, b) => a - b);
@@ -733,7 +854,7 @@ export class StadiaInputManager {
         this.hasArmedDraw = false;
         this.peakSinceDraw = 0;
         this.triggerHistory = [];
-        this.callbacks.onShoot?.(firePower, true);
+        this.callbacks.onTriggerRelease?.(firePower, true);
       }
     } else if (!this.hasArmedDraw && r2 < 12) {
       this.peakSinceDraw = 0;

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StadiaWave 硬件诊脉台 · 超级教具自检</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Cpath d='M14 34h10l5-14 8 24 5-10h8' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="diag-body">
+    <main class="diag-wrap">
+      <header class="diag-header">
+        <div>
+          <h1>🩺 StadiaWave 硬件诊脉台</h1>
+          <p class="diag-subtitle">一页确认标准 Gamepad API、伴生 WebHID (0xFF00) Report 0x10、扳机 0–255 曲线、震动马达与麦克风是否全通</p>
+        </div>
+        <a class="btn btn-primary" href="./index.html">← 返回游戏开发底座</a>
+      </header>
+
+      <div class="diag-grid">
+        <!-- Left Card: Standard Gamepad API -->
+        <section class="diag-card">
+          <div class="diag-card-head">
+            <h2>🎮 标准 Gamepad API 通道</h2>
+            <span class="status-badge" id="gp-status">等待按键唤醒</span>
+          </div>
+          <div id="gp-name" style="font-size:12px; color:#64748b; margin-bottom:12px;">请按手柄任意键（如 A / R2）以唤醒浏览器检测</div>
+
+          <div class="sticks-row">
+            <div class="stick-box">
+              <div style="font-size:12px; font-weight:800;">左摇杆 (LX / LY)</div>
+              <div class="stick-canvas-wrap">
+                <canvas id="canvas-stick-l" width="116" height="116"></canvas>
+              </div>
+              <div class="stick-meta" id="meta-stick-l">0.00, 0.00</div>
+            </div>
+            <div class="stick-box">
+              <div style="font-size:12px; font-weight:800;">右摇杆 (RX / RY)</div>
+              <div class="stick-canvas-wrap">
+                <canvas id="canvas-stick-r" width="116" height="116"></canvas>
+              </div>
+              <div class="stick-meta" id="meta-stick-r">0.00, 0.00</div>
+            </div>
+          </div>
+
+          <div class="trigger-bar-row">
+            <div class="trigger-bar-top">
+              <span>R2 线性扳机 (0–255，绿线=黄金 128)</span>
+              <strong id="diag-r2-val">0</strong>
+            </div>
+            <div class="trigger-track"><div class="trigger-fill" id="diag-r2-fill"></div></div>
+          </div>
+
+          <div class="trigger-bar-row">
+            <div class="trigger-bar-top">
+              <span>L2 线性扳机 (0–255)</span>
+              <strong id="diag-l2-val">0</strong>
+            </div>
+            <div class="trigger-track"><div class="trigger-fill" id="diag-l2-fill"></div></div>
+          </div>
+
+          <canvas id="osc-canvas" class="osc-canvas" width="520" height="110"></canvas>
+
+          <div style="font-size:12px; font-weight:800; margin-bottom:6px;">全量按键状态</div>
+          <div class="button-pills" id="diag-buttons" style="margin-bottom:14px;">
+            <span class="key-pill" data-btn="a">A</span>
+            <span class="key-pill" data-btn="b">B</span>
+            <span class="key-pill" data-btn="x">X</span>
+            <span class="key-pill" data-btn="y">Y</span>
+            <span class="key-pill" data-btn="l1">L1</span>
+            <span class="key-pill" data-btn="r1">R1</span>
+            <span class="key-pill" data-btn="l3">L3</span>
+            <span class="key-pill" data-btn="r3">R3</span>
+            <span class="key-pill" data-btn="select">Select</span>
+            <span class="key-pill" data-btn="start">Start</span>
+            <span class="key-pill" data-btn="dpadUp">↑</span>
+            <span class="key-pill" data-btn="dpadDown">↓</span>
+            <span class="key-pill" data-btn="dpadLeft">←</span>
+            <span class="key-pill" data-btn="dpadRight">→</span>
+            <span class="key-pill special" data-btn="gpCapture">macOS Capture [17]</span>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="btn-rumble-weak">〰️ 轻震测试</button>
+            <button type="button" class="btn btn-sm" id="btn-rumble-strong">💥 强震测试</button>
+          </div>
+        </section>
+
+        <!-- Right Card: Companion WebHID (0xFF00) & Voice -->
+        <section class="diag-card">
+          <div class="diag-card-head">
+            <h2>📡 伴生 WebHID (0xFF00) & Report 0x10</h2>
+            <span class="status-badge warn" id="hid-status">未连接</span>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <button type="button" class="btn btn-sky btn-sm" id="btn-diag-hid">连接 StadiaWave 0xFF00</button>
+            <button type="button" class="btn btn-sm" id="btn-diag-hid-broad">宽泛扫描</button>
+            <span style="font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#64748b;" id="hid-rate">0 Hz</span>
+          </div>
+          <div id="hid-msg" style="font-size:12px; color:#64748b; min-height:18px;"></div>
+
+          <div class="lamps-row">
+            <div class="lamp" id="lamp-assistant">
+              🎙️ Assistant 键
+              <small>Report 0x10 · bit 10</small>
+            </div>
+            <div class="lamp" id="lamp-capture">
+              📸 Capture 键
+              <small>Report 0x10 · bit 11</small>
+            </div>
+          </div>
+
+          <table class="kv-table">
+            <tbody>
+              <tr><th>协议版本 / 序号 (proto / seq)</th><td id="r-proto">—</td></tr>
+              <tr><th>状态位 flags (ready/headset/mic/rumble)</th><td id="r-flags">—</td></tr>
+              <tr><th>原始按键位 buttons (uint32)</th><td id="r-buttons">—</td></tr>
+              <tr><th>原始扳机 L2 / R2 (0–255)</th><td id="r-triggers">—</td></tr>
+              <tr><th>电量 / 模拟模式</th><td id="r-bat-mode">—</td></tr>
+            </tbody>
+          </table>
+
+          <div class="hex-strip" id="r-hex">等待 Report ID 0x10（19 字节小端序原始数据）…</div>
+
+          <hr style="border:none; border-top:1px solid rgba(100,116,139,0.18); margin:16px 0;" />
+
+          <div class="diag-card-head" style="margin-bottom:8px;">
+            <h2>🗣️ 麦克风 & 语音识别测试</h2>
+            <span class="status-badge" id="voice-badge">待机</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="btn-voice-test">按住或点击开始测试</button>
+            <div class="voice-meter" style="width:140px; height:10px;"><div class="voice-meter-fill" id="diag-voice-fill"></div></div>
+          </div>
+          <div id="diag-voice-text" style="font-size:12px; color:#475569; margin-top:8px;">可试试喊“加速”“定住”“变大”或“彩虹”，也可以直接按住手柄 Assistant 键触发。</div>
+        </section>
+      </div>
+
+      <section class="diag-checklist">
+        <h3>🔧 连不上 0xFF00 或按键无反应？先查这 3 件事</h3>
+        <ul>
+          <li><strong>必须处于「单手柄模式」</strong>：如果在适配器上开启了 1 拖 2 双手柄模式，<code>0xFF00</code> 伴生接口会被硬件隐藏。</li>
+          <li><strong>先退出桌面端 StadiaWave Companion</strong>：同一时间只能有一个程序独占读取 WebHID 接口。</li>
+          <li><strong>浏览器与网址要求</strong>：使用桌面版 <strong>Chrome / Edge</strong>，并通过 <code>http://localhost:5173</code> 或 <code>https://</code> 打开（双击 HTML 文件打开无效）。</li>
+        </ul>
+      </section>
+    </main>
+
+    <script type="module" src="/src/controllerCheckMain.ts"></script>
+  </body>
+</html>

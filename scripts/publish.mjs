@@ -35,9 +35,22 @@ async function publish() {
     }
   }
   await scan();
+  let gameMeta = null;
+  try {
+    gameMeta = JSON.parse(await readFile('game.json', 'utf-8'));
+  } catch {
+    // Optional metadata fallback
+  }
+  const metaCover = typeof gameMeta?.cover === 'string' ? gameMeta.cover.replace(/^\.\//, '') : '';
+  const cover =
+    env.PUBLISH_COVER ||
+    (metaCover && files.some(file => file.path === metaCover) ? metaCover : '') ||
+    (files.some(file => file.path === 'cover.png') ? 'cover.png' : '');
   const manifest = JSON.stringify({
-    files, title:env.PUBLISH_TITLE || slug, author:env.PUBLISH_AUTHOR || slug,
-    cover:env.PUBLISH_COVER || (files.some(file => file.path === 'cover.png') ? 'cover.png' : '')
+    files,
+    title: env.PUBLISH_TITLE || gameMeta?.title || slug,
+    author: env.PUBLISH_AUTHOR || gameMeta?.author || slug,
+    cover
   });
   async function call(op, body, hash, path) {
     const url = new URL(endpoint);

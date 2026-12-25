@@ -1,5 +1,6 @@
 PUBLISH_SLUG=stadia-team1
 PUBLISH_TOKEN=
-PUBLISH_TITLE="我的射箭游戏"
-PUBLISH_AUTHOR="一号家庭"
-# PUBLISH_COVER=cover.png
+# 以下三项留空时，npm run publish 会自动从根目录 game.json 读取
+# PUBLISH_TITLE="我的 StadiaWave 新游戏"
+# PUBLISH_AUTHOR="同构者小创客"
+# PUBLISH_COVER=assets/cover.svg

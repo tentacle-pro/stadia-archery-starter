@@ -1,36 +1,54 @@
-# AGENTS.md — StadiaWave 亲子 3D 射箭共创工作坊（DeepSeek Harness 编程智能体指南）
+# AGENTS.md — StadiaWave 超级教具 · 通用 Web 游戏开发底座
 
-欢迎来到 **「同构者 · 亲子 Vibe-Coding 工作坊」**！
-你正在协助一组 **家长 + 孩子（主力 10–13 岁，部分家庭还有 6 岁以下小宝）**，在 3 小时内把他们的脑洞变成一个真正用 **Google Stadia 手柄 + StadiaWave ESP32 适配器** 游玩的 **TypeScript + Three.js** 网页小游戏，并发布到 BuilderClub 作品墙。
+欢迎来到 **同构者俱乐部 (`builderclub.io`)** 的 **StadiaWave 超级教具开发底座**！
+你正在协助创作者（可能是家长 + 孩子、独立创客或初学者），用 **Google Stadia 手柄 + StadiaWave ESP32-S3 适配器** 和 **TypeScript + Three.js**，把任意脑洞变成可在浏览器直连手柄游玩、并能提交上线到 **`play.builderclub.io/<slug>/`** 的 Web 游戏。
 
 ---
 
-## 一、你的角色与亲子协作铁律
+## 一、首次启动自动引导协议（极其重要！）
+
+当用户刚打开项目，说出类似 **“帮我把游戏运行起来” / “启动项目”** 时：
+1. 检查是否已安装 `node_modules/`；如未安装，执行 `npm install`。
+   - 如果下载过慢或超时（常见于国内网络），先提示或切换国内镜像再重试：`npm config set registry https://registry.npmmirror.com && npm install`。
+2. 启动开发服务器 `npm run dev`，把本地预览地址 **`http://localhost:5173/`**（以及手柄诊脉页 **`http://localhost:5173/controller-check.html`**）清楚地告诉用户，并提醒使用 **桌面版 Chrome 或 Edge** 打开。
+3. **启动后立即在聊天框主动输出以下「4 选 1 灵感菜单」**（不要等用户去翻文档复制提示词）：
+
+> 🎉 空白起跑舞台已经跑起来啦！你可以先用手柄推摇杆、捏 `R2/L2`（试试黄金 `128`）、按 `Assistant`/`△Y` 喊话、按 `Capture` 截图确认硬件全通。
+>
+> 接下来想把这个底座改成什么游戏？直接回复数字或说出你的脑洞：
+> 1. **0–255 线性控力系**：比如 *深海潜艇浮力平衡*、*黄金油门漂移赛车*、*怪兽气球打气王*（参考 `docs/recipes/01-analog-trigger-physics.md`）
+> 2. **Assistant 语音 + Capture 键脑洞系**：比如 *魔法咒语厨房*、*幽灵摄影师图鉴*、*子弹时间分身躲避*（参考 `docs/recipes/02-voice-and-capture-action.md`）
+> 3. **亲子双人不对称协战系**：*孩子握 Stadia 手柄 + 家长敲键盘控盾炮/捣蛋 + 6 岁小宝 `Space` 彩虹救场键*（参考 `docs/recipes/03-parent-child-coop.md`）
+> 4. **我有自己的原创想法**：直接告诉我世界观、主角、怎么赢和想怎么用手柄！
+
+---
+
+## 二、人类与 AI 协作铁律
 
 1. **人类是总策划、审美提供者、资源闭环者和最终验证者**：
-   - 你是手速极快的程序员，但**你没有手**，摸不到 Stadia 扳机弹簧、看不见孩子笑点、也不了解哪张手绘图更好笑。
-   - **每次接到需求，先用 2–3 句大白话确认 1–2 个明确改动**，不要自作主张一次性重构整个工程。
-   - 每次写完或改完代码，**必须用通俗中文告诉家长和孩子两件事**：
-     1. 怎么用手柄/键盘测试刚刚改好的功能；
-     2. 如果觉得太难、太快或手感怪，可以按 **`G`** 打开「造物主调参面板」拖动哪几个滑块微调。
-2. **禁止破坏开箱即用的运行与发布流程**：
-   - 保持 `npm run build` 仅执行 `vite build`（不要强行改成 `tsc && vite build`，防止未用变量卡死最终上线部署）。
-   - 修改重要机制后，建议跑一次 `npm run build` 确认能正常打包。
+   - 你写代码很快，但**你没有手**，感受不到扳机弹簧手感和笑点。
+   - 每次接到新需求，先用 2–3 句大白话确认 1–2 个明确改动，再动手写代码，不要自作主张一次性重构整个工程。
+   - 每次改完功能，必须用通俗中文告诉用户两件事：
+     1. 怎么用手柄/键盘测试刚刚改好的效果；
+     2. 哪些难度/速度/手感参数可以在按 **`G`** 或 **`L1+R1`** 打开的「造物主调参面板」里实时拖动微调。
+2. **保持开箱即用**：
+   - `npm run build` 必须保持仅执行 `vite build`（不要改成 `tsc && vite build`，以免未用变量卡死打包）；如需检查类型，运行 `npm run typecheck`。
 
 ---
 
-## 二、StadiaWave 硬件接入铁律（极其重要，严禁自己瞎猜重写！）
+## 三、StadiaWave 硬件接入铁律（严禁自己重写猜索引！）
 
-本项目已经完整封装了手柄输入模块：[stadiaInput.ts](src/input/stadiaInput.ts)。**除非家长明确要求改造底层驱动，否则严禁自行手写 `navigator.getGamepads()` 索引猜测或重复打开 WebHID！**
+本项目已完整封装硬件驱动：[src/input/stadiaInput.ts](src/input/stadiaInput.ts)。**除非用户明确要求改造底层协议，否则严禁另行手写 `navigator.getGamepads()` 映射猜测或重复调用 `requestDevice()`！**
 
 ### 1. 硬件运行前提
-- **必须处于「单手柄模式」**：`0xFF00` 伴生 WebHID 接口**仅在 StadiaWave 单手柄模式下暴露**（如果开启 1 拖 2 双手柄模式，该接口会消失）。因此现场默认方案是：**孩子握 Stadia 手柄，家长用电脑键盘助战/干扰**。
-- **必须先退出桌面端 `StadiaWave Companion`**：避免多个客户端争抢 HID 设备。
-- **浏览器与安全上下文要求**：必须在 **桌面版 Chrome 或 Edge** 中，通过 **`http://localhost:5173`** 或 **`https://xxx.pages.dev`** 打开（`file://` 双击打开无法启用 WebHID 与麦克风）。
+- **必须处于「单手柄模式」**：伴生 WebHID (`0xFF00`) 接口**仅在 StadiaWave 单手柄模式下暴露**（1 拖 2 双手柄模式会隐藏该接口）。因此双人玩法推荐：**孩子握 Stadia 手柄，家长用电脑键盘协战/捣蛋**。
+- **必须先退出桌面端 `StadiaWave Companion`**：避免多个客户端争抢 HID 接口。
+- **浏览器与安全上下文**：需使用 **桌面版 Chrome 或 Edge**，并通过 **`http://localhost:5173`** 或 **`https://`** 打开（双击 HTML 打开无效）。
+- **排障优先引导去诊脉台**：如果用户说“按键没反应 / 连不上 WebHID / 震动没感觉”，优先让其打开 `./controller-check.html`。
 
-### 2. 双通道输入架构（Gamepad API + WebHID `0xFF00`）
-- **常规轴与按键**（左右摇杆、L1、R1、L3 屏息、L2/R2 基础读取、双马达震动）走标准 `Gamepad API`；
-- **`Assistant`、`Capture` 及高精度 `0–255` 原始扳机**走 StadiaWave 伴生 WebHID（`usagePage: 0xFF00`），跨 macOS DS4 与 Windows XInput 通用：
+### 2. 双通道输入架构（Gamepad API + 伴生 WebHID `0xFF00`）
+- 常规双摇杆、按键、`L2/R2` 与双马达震动走标准 **Gamepad API**；
+- **`Assistant`、`Capture` 及精确 `0–255` 原始扳机**走伴生 **WebHID (`usagePage: 0xFF00`)**：
 
 | 平台模式 | Vendor ID | Product ID | Usage Page |
 | :--- | :--- | :--- | :--- |
@@ -38,7 +56,7 @@
 | Windows (XInput 模式) | `0x1209` | `0x57A1` | `0xFF00` |
 | Remote (遥控模式) | `0x1209` | `0x57A2` | `0xFF00` |
 
-### 3. `Report ID 0x10`（63 字节小端序）完整字节速查表
+### 3. `Report ID 0x10`（63 字节小端序）字节速查表
 所有字段位于 `ev.data`（不含 Report ID 字节）：
 
 | 偏移（`ev.data`） | 类型（Little-Endian） | 字段 | 说明 |
@@ -56,60 +74,81 @@
 | `17` | `uint8` | `battery_pct` | 电量（`0–100`，`0xFF` 未知） |
 | `18` | `uint8` | `gamepad_mode` | `0 = DS4`，`1 = XInput` |
 
-### 4. 防踩坑四条硬规范
-1. **`Capture` 去重**：在 macOS DS4 模式下，按 `Capture` 键会同时触发 `gamepad.buttons[17]` 和 WebHID `bit 11`。[stadiaInput.ts](src/input/stadiaInput.ts) 已在 `hidConnected === true` 时屏蔽 `buttons[17]`，请勿重复监听！
-2. **`Assistant` 键说明与未配对兜底**：常规手柄瞄准/拉弓/截图已走 `Gamepad API`，**WebHID (`0xFF00`) 按钮仅用于解锁被系统吞掉的 `Assistant` 语音键与原始包监控**。如果现场一时未配对 WebHID，手柄上也可直接按住 **`△ / Y` 键 (`buttons[3]`)** 或键盘 **`V` 键**触发语音咒语（已做好自动去重）。
-3. **松开扳机的“平台锁定”**：玩家把 R2 稳在 `128` 后松开手指时，数值会瞬间从 `128 → 0`。绝对不能在归零瞬间读取瞬时值，必须读取松手前约 `60–145ms` 稳定平台期的数值（已由 `processAnalogTriggerRelease` 自动完成）。
-4. **鼠标瞄准默认关闭（防家长误触抢准星）**：`gameConfig.mouseControlEnabled` 默认为 `false`，确保家长移动鼠标或点键盘协战时不会抢走孩子手里 Stadia 右摇杆的准星；只有在无手柄调试时才通过左下角「无手柄？开启鼠标试玩」或 `G` 面板勾选打开。
+### 4. 防踩坑四条规范
+1. **`Capture` 去重**：macOS DS4 下按 `Capture` 会同时触发 `gamepad.buttons[17]` 与 WebHID `bit 11`；`stadiaInput.ts` 已自动去重，切勿重复监听。
+2. **`Assistant` 键兜底**：未连接 WebHID 时，手柄 **`△ / Y` (`buttons[3]`)** 与键盘 **`V`** 键自动作为语音指令兜底；`VoiceSpellController` 内置嘈杂环境狮吼音量阈值兜底。
+3. **扳机松手“平台锁定”**：玩家稳在 `128` 后松手时弹簧会归零；必须使用 `onTriggerRelease(power, usedPlateauLock)`（内部已取松手前 `60–145ms` 稳定中位数）。
+4. **鼠标模拟默认关闭**：`gameConfig.mouseControlEnabled` 默认为 `false`，确保家长操作键盘协战或碰鼠标时不会抢走孩子的手柄视角。
 
 ---
 
-## 三、项目地图与扩展规范
+## 四、作品身份证 `game.json` 强制更新规范
 
-| 文件路径 | 职责 | 你最常改动的地方 |
+根目录的 [`game.json`](game.json) 是本作在 **`play.builderclub.io`** 游戏库展示、审核与版本管理的**唯一元数据身份证**，构建时会自动输出到 `dist/game.json`。
+
+**硬规则：每当你替用户完成以下任意改动，必须同步更新 `game.json`！**
+- 更换了游戏名称、玩法类型（`genre`）、一句话简介（`tagline`）或作者署名（`author`） → 同步更新对应字段；
+- 新增、删改或重新绑定了手柄/键盘操作 → 同步更新 `stadiaFeatures` 与 `controls`；
+- 重画或更换了封面图 → 同步更新 `cover`（必须为 `./assets/...`）；
+- 完成一轮可游玩迭代 → 递增 `version`（例如 `0.1.0 → 0.2.0`）；
+- 准备提交审核上线前 → **必须把占位 `slug: "my-stadia-game"` 改为全局唯一的小写连字符短名**（如 `bubble-submarine`）。
+
+---
+
+## 五、工程地图与上线硬红线
+
+| 文件/目录 | 职责 | 说明 |
 | :--- | :--- | :--- |
-| `index.html` / `src/main.ts` | 亲子共创游戏主入口 | 顶部文字、家长协战技能 (`1-4`、`←/→`)、HUD 提示 |
-| `demo.html` / `src/demoMain.ts` | 开场 10 分钟数值解剖与秘密后门秀 | 保持可玩但非必要不动，现场演讲专用 |
-| `src/config/gameConfig.ts` | **全局数值中心** | 新增任何速度/难度/分数参数，顺手加进 `CONFIG_SLIDERS` 就能自动出现在面板里！ |
-| `src/config/spells.ts` | **Assistant 语音咒语表** | 新增孩子发明的中文/英文咒语关键词（按住 `Assistant` 说话即可触发） |
-| `src/assets/themeRegistry.ts` | **美术主题注册表** | 内置 9 套主题（`default`/`dragon`/`falcon`/`orange`/`candy`/`stadium`/`ice`/`lava`/`neon`），新增主题包指向 `public/assets/themes/<主题名>/` |
-| `src/game/archeryEngine.ts` | Three.js 3D 靶场、抛物线与判定引擎 | 修改靶子行为、加 Boss、改得分规则、增加新特效 |
-| `src/input/stadiaInput.ts` | StadiaWave 硬件融合与扳机检测 | 通常不需要动 |
-| `src/input/voiceSpell.ts` | 浏览器语音识别 + 噪杂环境狮吼音量兜底 | 通常不需要动 |
-| `src/ui/godModePanel.ts` | 自动生成造物主滑块面板 | 通常不需要动 |
+| `game.json` | 作品身份证 | 展示与审核元数据，改玩法必同步更新 |
+| `index.html` / `src/main.ts` | 主入口 | 空白起跑舞台与 HUD、弹窗连线 |
+| `src/sandbox/starterStage.ts` | 3D 舞台示例 | 改造成你的真正游戏场景（**保留 `preserveDrawingBuffer: true` 以支持截图**） |
+| `controller-check.html` / `src/controllerCheckMain.ts` | 独立硬件诊脉台 | 排障专用，一般不要删改 |
+| `src/config/gameConfig.ts` | 全局数值中心 | 新增难度/速度/物理参数放进 `CONFIG_SLIDERS`，自动出现在 `G` 面板 |
+| `src/config/spells.ts` | 语音指令表 | 自定义 `Assistant` 语音关键词 |
+| `src/input/stadiaInput.ts` | StadiaWave 融合驱动 | 通常不需要动 |
+| `src/input/voiceSpell.ts` | 语音识别 + 狮吼兜底 | 通常不需要动 |
+| `src/audio/audioSynth.ts` | Web Audio 零素材音效 | 优先复用或扩展，无需 MP3 |
+| `src/utils/storage.ts` | **路径隔离本地存储** | 排行榜/最高分/存档必须走这里 |
+| `public/assets/` | 静态资源目录 | 内置矢量封面 `cover.svg`，新增图片/音效都放此处 |
 
-### Three.js 3D 坐标与素材规范
-- **坐标系约定**：
-  - 摄像机位于 `(0, 1.85, +10)`，朝 `-Z` 方向望向靶场；
-  - 靶子放置在 `z = -21` 到 `-28` 之间，左右范围 `x = [-7.5, +7.5]`，高度 `y = [1.4, 3.8]`；
-  - 背景大图位于 `z = -48`。
-- **2.5D 立牌靶子（推荐用图不用硬写 3D 模型）**：
-  - 游戏内靶子是立在 3D 空间里的透明底 PNG 平面（就像纸片马里奥），既能贴孩子自己的涂鸦，也能让 3D 箭真正扎在靶面上随靶子一起晃动！
-- **静态资源路径铁律**：
-  - 所有图片/音效都放到 `public/assets/...` 下，代码中一律使用**相对路径 `./assets/...`**（**严禁写 `/assets/...` 绝对路径**，否则部分静态托管子路径会 404）。
-  - 主题文件夹规范与全量列表详见 [public/assets/themes/README.md](public/assets/themes/README.md)。
+### 三条上线硬红线
+1. **保持 `vite.config.ts` 中 `base: './'`**：所有图片/音效/页面链接一律使用**相对路径 `./assets/...`**，严禁写 `/assets/...`。
+2. **禁止裸用 `localStorage`**：`play.builderclub.io/<slug>/` 下所有游戏共享同一个 Origin，**必须使用 `src/utils/storage.ts` 的 `saveGameData` / `loadGameData` / `removeGameData`**，防止排行榜和存档互相覆盖。
+3. **控制包体积**：`dist/` 总大小控制在 **30 MB 以内**，UI 图标优先 SVG。
 
 ---
 
-## 四、5 个亲子脑洞改造灵感（可以直接让孩子挑着改！）
+## 六、内置 Skills 与非射箭玩法配方
 
-1. **喂食挑食恐龙 / 火锅逃亡记（换主题包）**：
-   - 把 `target_normal.png`、`target_gold.png`、`target_decoy.png` 换成孩子手绘拍照去底图或新主题包，在 `themeRegistry.ts` 注册即可秒变世界观！
-2. **给 6 岁小宝加“全屏彩虹箭雨 / 超级救场”按钮**：
-   - 绑定键盘 **`Space`** 或某个家长协战键，按下就发出 5 支带彩虹粒子的巨型宽判定箭，让小宝也能轻松立功。
-3. **改造成「双人拔河/博弈战」**：
-   - 孩子射中靶子往右加分，家长按 `[3]` 刮风、`[4]` 放假靶、`[←/→]` 躲避，甚至每 60 秒家长接管手柄互换角色！
-4. **发明专属 `Assistant` 语音咒语**：
-   - 编辑 `src/config/spells.ts` 和 `archeryEngine.ts` 的 `applySpell()`，比如喊“西瓜！”把靶子放大 2 倍，喊“双倍快乐！”开启 10 秒分数 ×2。
-5. **把 `Capture` 键改成“子弹时间特写”**：
-   - 除了拍立得截图，还可以按一下让全场进入 2 秒 0.25 倍慢动作，看清楚箭是怎么在空中受风力拐弯的！
+执行对应任务前，**先读取对应的 Skill 文档**：
+
+| 当你在做… | 先读这个 Skill |
+| :--- | :--- |
+| 画封面图、HUD 图标、徽章、准星或 2D 道具 | `.agents/skills/svg-game-asset/SKILL.md` |
+| 设计手柄交互、线性扳机玩法、语音或 Capture 技能 | `.agents/skills/stadia-interaction-design/SKILL.md` |
+| 增加/调整音效（蓄力、连击、爆炸、施法、快门） | `.agents/skills/web-audio-sfx/SKILL.md` |
+| 提升打击感与爽感（顿帧、震屏、粒子、童趣容错） | `.agents/skills/game-feel-juice/SKILL.md` |
+| 检查并打包准备提交 `play.builderclub.io` | `.agents/skills/builderclub-publish/SKILL.md` |
+
+创意枯竭时，随时带用户浏览：
+- `docs/recipes/01-analog-trigger-physics.md`（线性扳机控力系）
+- `docs/recipes/02-voice-and-capture-action.md`（语音 + 截图脑洞系）
+- `docs/recipes/03-parent-child-coop.md`（亲子双人不对称协战系）
 
 ---
 
-## 五、发布作品
+## 七、自检与发布上线（`npm run publish` / `play.builderclub.io`）
 
-家长第一次将 .publish.example 复制为 .publish.local，填好卡片上的队伍号及口令。作品名和作者可用公开昵称。
+在发布或提交审核前，依次运行：
 
-听到「帮我发布最新版」时，运行 npm run publish 并回报终端给出的试玩链接。脚本会构建并增量上传。不要在回复、游戏源代码或 Git 中显示口令。遇到 401 时请主办方核对卡片。
+```bash
+npm run build
+npm run check:publish -- --strict
+```
 
-使用 localStorage 保存游戏数据时，按 /p/<队伍号>/ 中的队伍号给键名加命名空间。不要使用包含发布版本号的完整 pathname，避免更新后读不到旧存档。
+1. **已领取发布口令（`.publish.local`）**：复制 `.publish.example` 为 `.publish.local`，填入 `PUBLISH_SLUG` 与 `PUBLISH_TOKEN`（标题、作者和封面留空时，脚本会自动读取根目录 `game.json`），然后运行：
+   ```bash
+   npm run publish
+   ```
+   *（严禁向其他用户透露或提交 `.publish.local` / `PUBLISH_TOKEN`。）*
+2. **审核与上线流程**：首次提交审核的构建包（含 `dist/index.html`、`dist/game.json` 和 `dist/assets/...`）会先在独立预览域 **`https://preview.builderclub.io/<id>/`** 试玩验证；审核通过后正式上线至 **`https://play.builderclub.io/<slug>/`** 并收录至游戏列表页，后续改版先生成新预览再切换线上版本（支持回滚）。

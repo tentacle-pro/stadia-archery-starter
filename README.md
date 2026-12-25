@@ -1,68 +1,74 @@
-# 🏹 StadiaWave 亲子 3D 射箭共创底座（黄金 128 工作坊）
+# 🎮 StadiaWave 超级教具 · Web 游戏开发底座
 
-用一块 **ESP32-S3 (`StadiaWave`)** 复活已经停服的 **Google Stadia 手柄**，配合 **TypeScript + Three.js** 与 AI 编程伙伴，在 3 小时内亲手策划、调参、画图、配音并上线一个属于你们家的 3D Web 小游戏！
+用一块 **ESP32-S3 (`StadiaWave`)** 适配器复活 **Google Stadia 手柄**，结合 **TypeScript + Three.js** 与 AI 编程智能体，把任意脑洞变成可在浏览器直连手柄游玩、并提交上线到 **`play.builderclub.io`** 的 Web 游戏！
+
+> 了解硬件与套件：**[builderclub.io/p/stadia-wave](https://builderclub.io/p/stadia-wave)**  
+> 早期完整「3D 射箭共创工作坊版（含 9 套主题 / 后门演示 / 投影 PPT）」已安全归档在 git 分支 **`archive/archery-v1`**（标签 `archery-v1`）。
 
 ---
 
-## 活动前准备（家长必读）
+## 3 分钟快速开始
 
-1. **安装运行环境**：电脑已安装 **Node.js (v20+ / v22)** 与桌面版 **Chrome** 或 **Edge** 浏览器。
-2. **StadiaWave 必须设为「单手柄模式」**：
-   - 伴生 WebHID (`0xFF00`) 接口只在**单手柄模式**下可用（含 `Assistant` 求助与 `Capture` 截图键）。
-   - 开始游戏前，**请先退出桌面端的 `StadiaWave Companion` 软件**，以免占用 HID 设备。
-3. **启动项目**：
+1. **准备环境**
+   - 安装 **Node.js (v20+ / v22)** 与桌面版 **Chrome** 或 **Edge** 浏览器。
+   - **StadiaWave 设为「单手柄模式」**，并先退出桌面端 **`StadiaWave Companion`**。
+2. **用你的 AI 编程智能体打开本文件夹**，直接说一句：
+   > “帮我把游戏运行起来”
+   
+   或者自己终端执行：
    ```bash
+   # 如果国内网络下载 npm 包很慢，可先切换淘宝镜像：
+   npm config set registry https://registry.npmmirror.com
+
    npm install
    npm run dev
    ```
-   然后用 Chrome / Edge 打开终端输出的 `http://localhost:5173/`（**不要双击 HTML 文件直接打开**，否则 WebHID 与麦克风权限会被浏览器拦截）。
+3. **在 Chrome / Edge 打开 `http://localhost:5173/`**（不要双击 HTML 打开，否则浏览器会拦截 WebHID 与麦克风权限）。
 
 ---
 
-## 三个页面怎么用？
+## 两个内置页面
 
-- **活动全屏 PPT（`http://localhost:5173/slides.html`）** —— *主持人投影专用（共 5 页，支持 `←/→`、`1–5`、`N` 讲者备注、`F` 全屏，以及用 Stadia 手柄 `L1/R1` 当翻页器！）*
-  - 第 1 页直接按钮跳转 `demo.html` 开场挑战；第 2 页捏手柄 `R2` 可实时驱动扳机条；第 4 页带 9 套主题预览与快捷键常驻；第 5 页可现场填入 5 组家庭的 `pages.dev` 网址并点击直连试玩。
-- **开场演示页（`http://localhost:5173/demo.html`）** —— *主持人开场 10 分钟数值祛魅与 10 箭挑战赛专用*
-  - **10 箭一局 + 选手署名 + Top 5 排行榜**：每局开始前弹出选手名字输入框，10 箭射完自动结算总分、命中率、黄金 128 暴击数与平均力道，并写入现场 **Top 5 排行榜**。
-  - 默认悄悄开启 `😈 庄家 VIP 后门`（甜蜜区极宽 + 85% 隐形自瞄）。悄悄**双击手柄 `L1`**（或键盘 `Shift+B` / 双击 `F`）可在 **VIP 后门 ⇄ 💀 路人地狱模式** 之间无痕切换（1 声轻震=VIP，2 声轻震=地狱）。
-  - 按键盘 **`G`**、手柄 **`L1 + R1`**，或**连续三击左下角 `v1.0`**，即可滑出**「造物主实时数值解剖舱」**（0–255 实时示波器 + 4 个黑心滑块 + 清空榜单 + Report `0x10` 字节诊脉器）。
-- **亲子共创主底座（`http://localhost:5173/index.html`）** —— *各家庭加载到 DeepSeek Harness Desktop 开始共创*
-  - **默认关闭鼠标抢准星**：只响应 Stadia 手柄，家长在笔记本上使用键盘协战不会干扰孩子瞄准；如无手柄，点击左下角 **「🖱️ 无手柄？开启鼠标试玩」**（或在 `G` 面板勾选）即可启用鼠标模拟。
-  - **家长键盘协战（带 5 秒冷却进度条）**：**`[1]` 清风护盾、`[2]` 减速光环、`[3]` 刮妖风、`[4]` 放假靶** 均有清晰的 **5 秒 CD 读条**，**`[←/→]`** 轻推靶场也有 1.5 秒冷却，不会无限刷屏。
-  - **明显呼吸晃动 + L3 屏息稳弓**：平时准星自然呼吸漂移，**按住 `L3`** 瞬间缩焦锁稳（准星下方实时显示肺活量进度条）；**憋气超时后手抖反而加剧**，必须松开 `L3` 换气恢复！
+- **空白起跑舞台（`http://localhost:5173/`）**  
+  中立的 3D 能量核心舞台——推左摇杆移动、右摇杆视角、捏 `R2 (0–255)` 黄金 `128` 释放脉冲、`L2` 线性慢放、按 `L3` 居中复位、按 `Assistant`（或 `△/Y`、`V`）喊语音指令、按 `Capture`（或 `C`）拍拍立得截图、按 `G` 或 `L1+R1` 打开造物主调参面板。**零玩法偏见，立刻验证全通道并开始共创！**
+- **手柄诊脉台（`http://localhost:5173/controller-check.html`）**  
+  一页检查标准 Gamepad API（双摇杆、`R2/L2` 实时示波器、全按键与震动测试）、伴生 WebHID (`0xFF00`) `Report ID 0x10` 19 字节原始报文，以及麦克风语音识别。
 
 ---
 
-## 手柄 & 键鼠操作速查表
+## 底座里内置了什么？
 
-| 功能 | Stadia 手柄操作 | 无手柄键鼠兜底 |
-| :--- | :--- | :--- |
-| 开启 Assistant 键 | 点击右上角 **「开启 Assistant 语音键 (WebHID)」**（常规拉弓/瞄准/截图无需连接也可用） | — |
-| 瞄准方向 | **右摇杆** | 先开启鼠标试玩后移动鼠标 |
-| 拉弓控力 (0–255) | **按住 R2 线性扳机**至黄金 `128` 后**松开** | 开启鼠标试玩后**按住左键**蓄力松开（`Shift` 慢调） |
-| 屏息稳弓 (默认 B) | **按住 L3**（左摇杆往下按，注意别憋气超时） | 开启鼠标试玩后**按住右键** |
-| 语音魔法咒语 | **按住 `Assistant` 键**（已连 WebHID）或 **`△ / Y` 键**喊出咒语 | **按住 `V` 键**说话 |
-| 拍立得高光截图 | **按 `Capture` 键** | 按 **`C`** 键 |
-| 造物主调参面板 | **同时按 `L1 + R1`** | 按 **`G`** 键 |
-| 家长键盘协战/捣蛋 | — | `1`–`4`（5s CD） · `←/→`（1.5s CD） |
+- **`game.json`（作品身份证）**：记录游戏名、简介、作者、版本、封面、用到的 Stadia 按键；构建时自动写入 `dist/game.json`，直接对接 `play.builderclub.io` 游戏库与审核流。
+- **5 个实用 Agent Skills（`.agents/skills/`）**：
+  - `svg-game-asset`（画封面/图标/徽章）
+  - `stadia-interaction-design`（榨干线性扳机、语音、Capture 与亲子协战）
+  - `web-audio-sfx`（Web Audio 零素材音效）
+  - `game-feel-juice`（顿帧、震屏、粒子与儿童友好容错）
+  - `builderclub-publish`（相对路径、存储隔离与打包自检）
+- **3 份「非射箭」创意配方（`docs/recipes/`）**：线性控力系、语音 + 截图脑洞系、亲子双人不对称协战系。
+- **底层工具模块**：`src/input/stadiaInput.ts`、`src/input/voiceSpell.ts`、`src/audio/audioSynth.ts`、`src/ui/godModePanel.ts`、`src/utils/storage.ts`（按路径隔离 `localStorage`）。
 
 ---
 
-## 发布到工作坊作品墙
-
-首次复制 .publish.example 为 .publish.local，填好主办方发给本组的队伍号、口令和作品昵称。之后运行 **npm run publish**，终端会返回稳定的试玩链接。第 5 页幻灯片会从作品墙自动加载最新作品。
-
-主办方的 Cloudflare 部署步骤见 [发布网关说明](publish/README.md)。
-
-## 构建与部署到 Cloudflare Pages
+## 常用命令
 
 ```bash
-# 1. 打包静态网页到 dist/
-npm run build
-
-# 2. 部署到 Cloudflare Pages（或使用主持人提前建好的团队项目名）
-npx wrangler pages deploy dist --project-name stadia-team1
+npm run dev                     # 启动本地开发预览 (http://localhost:5173)
+npm run typecheck               # TypeScript 类型检查
+npm run build                   # 构建 dist/（包含 dist/game.json）
+npm run check:publish           # 开发态自检（会提醒默认占位 slug）
+npm run check:publish -- --strict  # 提交审核前的严格自检
+npm run publish                 # 使用 .publish.local 口令一键增量发布（自动读 game.json）
+npm run pack:starter            # 维护者专用：生成干净的微信分发 zip 包
 ```
 
-> 提示：`package.json` 的 `build` 已刻意跳过严格的 `tsc` 阻断，确保现场随时能一键上线分享；如果想单独检查 TypeScript 类型，运行 `npm run typecheck`。
+> **提示**：`release/` 下的分发 zip 包会自动剔除 `node_modules/`、`.git/`、`dist/`、服务端部署配置及 `.DS_Store`，保留学生端所需的 `scripts/publish.mjs` 与 `.publish.example`，体积小巧（< 100 KB），方便直接发到微信群供大家下载解压。
+
+---
+
+## 发布到 `play.builderclub.io`
+
+1. 确保 AI 已按 `AGENTS.md` 同步更新好 **`game.json`**（包含唯一小写连字符 `slug`、游戏名、封面与操控说明）；
+2. 运行 `npm run build && npm run check:publish -- --strict` 确认零错误；
+3. **已获发队伍口令**：复制 `.publish.example` 为 `.publish.local` 填入口令后直接执行 `npm run publish`（标题、作者、封面自动从 `game.json` 读取，无需重复填）；
+4. **首次提交审核**：提交 `dist/`，在 `preview.builderclub.io/<id>/` 试玩通过后正式发布到 **`https://play.builderclub.io/<slug>/`** 并分配专属更新密钥，后续改版可随时更新并支持回滚。

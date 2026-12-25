@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "slug": "my-stadia-game",
+  "title": "我的 StadiaWave 新游戏",
+  "titleEn": "My StadiaWave Game",
+  "tagline": "基于 StadiaWave 超级教具底座打造的创意 Web 游戏（改完玩法请同步更新 game.json）",
+  "author": "同构者小创客",
+  "version": "0.1.0",
+  "genre": "sandbox",
+  "players": "1-2",
+  "recommendedAge": "6+",
+  "cover": "./assets/cover.svg",
+  "stadiaFeatures": [
+    "analog-trigger-r2",
+    "analog-trigger-l2",
+    "dual-sticks",
+    "assistant-voice",
+    "capture-button",
+    "rumble"
+  ],
+  "controls": {
+    "leftStick": "移动 3D 能量核心",
+    "rightStick": "旋转视角与核心朝向",
+    "r2": "0–255 线性蓄力，黄金 128 附近松开释放强脉冲",
+    "l2": "0–255 线性慢动作（时间减速）",
+    "l3": "按住居中复位并拉近视角",
+    "assistant": "按住喊出语音指令（加速/定住/变大/彩虹），未连 WebHID 可用 △/Y 或 V 键",
+    "capture": "拍立得高光截图（无 WebHID 可用 C 键）",
+    "keyboardCoop": "G 或 L1+R1 打开造物主调参面板"
+  },
+  "createdWith": "stadiawave-starter"
+}

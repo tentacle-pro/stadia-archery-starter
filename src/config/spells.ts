@@ -1,4 +1,4 @@
-export type SpellId = 'revive' | 'freeze' | 'calmWind' | 'giantArrow' | 'roarFallback';
+export type SpellId = 'boost' | 'freeze' | 'mega' | 'rainbow' | 'roarFallback';
 
 export interface SpellDefinition {
   id: SpellId;
@@ -11,44 +11,44 @@ export interface SpellDefinition {
 
 export const SPELLS: SpellDefinition[] = [
   {
-    id: 'revive',
-    name: 'Stadia 满血复活',
-    badge: '💖 复活祝福',
-    description: '恢复连击护盾，接下来 2 箭进入超级黄金宽容区 (±55)',
-    keywords: ['save me', 'stadia', '救命', '复活', '满血', '帮帮我', '听话', '救我'],
-    color: '#ef4444',
+    id: 'boost',
+    name: '能量冲刺',
+    badge: '⚡ 加速推进',
+    description: '触发金色能量光环，核心旋转与移动速度暂时飙升！',
+    keywords: ['加速', '冲', '冲刺', 'boost', 'speed', 'stadia', 'save me', '快'],
+    color: '#f59e0b',
   },
   {
     id: 'freeze',
-    name: '时间静止',
-    badge: '❄️ 冰封定格',
-    description: '所有移动靶子原地冻结 6 秒，稳稳瞄准！',
-    keywords: ['定', '停', '冰', '冻', 'freeze', 'stop', '时间静止', '别动'],
+    name: '时间减速',
+    badge: '❄️ 冰封慢放',
+    description: '舞台进入冰蓝慢动作状态 5 秒，方便精准操作！',
+    keywords: ['定', '停', '冰', '冻', '慢', 'freeze', 'stop', 'slow', '定住'],
     color: '#0ea5e9',
   },
   {
-    id: 'calmWind',
-    name: '呼风唤晴',
-    badge: '🍃 风平浪静',
-    description: '吹散所有横风与暗风 8 秒，指哪打哪！',
-    keywords: ['风', '晴', '稳', '顺风', 'wind', 'calm', '停风'],
-    color: '#10b981',
+    id: 'mega',
+    name: '超级巨化',
+    badge: '🟣 体积暴增',
+    description: '主角核心放大 1.7 倍并爆发强震动反馈！',
+    keywords: ['变大', '超级', '巨', '大', 'big', 'mega', 'giant', 'grow'],
+    color: '#8b5cf6',
   },
   {
-    id: 'giantArrow',
-    name: '超级巨箭',
-    badge: '⚡ 巨箭连发',
-    description: '接下来 3 支箭变为 2.4 倍粗巨型金箭，命中范围暴增！',
-    keywords: ['大', '巨', '超级', '变大', 'big', 'giant', '巨箭'],
-    color: '#f59e0b',
+    id: 'rainbow',
+    name: '彩虹派对',
+    badge: '🌈 彩带狂欢',
+    description: '触发彩虹流光变色与全场彩带粒子爆发！',
+    keywords: ['彩虹', '派对', '开心', '哇', 'rainbow', 'party', 'happy', 'yay'],
+    color: '#ec4899',
   },
 ];
 
 export const ROAR_FALLBACK_SPELL: SpellDefinition = {
   id: 'roarFallback',
-  name: '狮吼冲击波',
+  name: '狮吼声波',
   badge: '🦁 声波震荡',
-  description: '声音够响就能触发！震晕靶子并吹平横风 4 秒',
+  description: '在吵闹环境里不用认出具体字，声音够大就能触发震撼冲击波！',
   keywords: [],
   color: '#f97316',
 };

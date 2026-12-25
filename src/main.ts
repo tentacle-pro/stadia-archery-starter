@@ -1,414 +1,254 @@
 import './ui/styles.css';
-import { getThemeById, THEMES } from './assets/themeRegistry';
-import { audioSynth } from './audio/audioSynth';
+import gameMeta from '../game.json';
 import { DEFAULT_GAME_CONFIG, type GameConfig } from './config/gameConfig';
-import { ArcheryEngine, type FloatingCallout, type HudSnapshot } from './game/archeryEngine';
 import { StadiaInputManager } from './input/stadiaInput';
 import { VoiceSpellController } from './input/voiceSpell';
+import { StarterStage } from './sandbox/starterStage';
 import { GodModePanel } from './ui/godModePanel';
 
-const urlTheme = new URLSearchParams(window.location.search).get('theme');
-const config: GameConfig = {
-  ...DEFAULT_GAME_CONFIG,
-  themeId: urlTheme ? getThemeById(urlTheme).id : DEFAULT_GAME_CONFIG.themeId,
-};
-let drawerOpen = false;
+const config: GameConfig = { ...DEFAULT_GAME_CONFIG };
 
+// DOM references
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-const focusVignette = document.getElementById('focus-vignette') as HTMLElement;
+const titleEl = document.getElementById('game-title') as HTMLElement;
+const versionEl = document.getElementById('game-version') as HTMLElement;
+const sourceChip = document.getElementById('input-source-chip') as HTMLElement;
+const hudR2 = document.getElementById('hud-r2') as HTMLElement;
+const hudL2 = document.getElementById('hud-l2') as HTMLElement;
+const r2Chip = document.getElementById('r2-chip') as HTMLElement;
+const hudPulses = document.getElementById('hud-pulses') as HTMLElement;
+const hudTimeScale = document.getElementById('hud-timescale') as HTMLElement;
+const gaugeSweetBand = document.getElementById('gauge-sweet-band') as unknown as SVGCircleElement;
+const gaugeR2Arc = document.getElementById('gauge-r2-arc') as unknown as SVGCircleElement;
+const gaugeReadout = document.getElementById('gauge-readout') as HTMLElement;
 const calloutLayer = document.getElementById('callout-layer') as HTMLElement;
-const shutterFlash = document.getElementById('shutter-flash') as HTMLElement;
-
-const themeBadgeImg = document.getElementById('theme-badge-img') as HTMLImageElement;
-const quickThemeSelect = document.getElementById('quick-theme-select') as HTMLSelectElement;
-const hudScore = document.getElementById('hud-score') as HTMLElement;
-const hudHits = document.getElementById('hud-hits') as HTMLElement;
-const hudStreak = document.getElementById('hud-streak') as HTMLElement;
-const hudWindChip = document.getElementById('hud-wind-chip') as HTMLElement;
-const inputSourceLabel = document.getElementById('input-source-label') as HTMLElement;
-const powerBadge = document.getElementById('power-badge') as HTMLElement;
-const btnEnableMouse = document.getElementById('btn-enable-mouse') as HTMLButtonElement;
-
-const crosshairAnchor = document.getElementById('crosshair-anchor') as HTMLElement;
-const crosshairRing = document.getElementById('crosshair-ring') as HTMLElement;
-const tensionSweetBand = document.getElementById('tension-sweet-band') as unknown as SVGCircleElement;
-const tensionArcFill = document.getElementById('tension-arc-fill') as unknown as SVGCircleElement;
-const breathHud = document.getElementById('breath-hud') as HTMLElement;
-const breathFill = document.getElementById('breath-fill') as HTMLElement;
-const breathLabel = document.getElementById('breath-label') as HTMLElement;
-const levelBubbleBox = document.getElementById('level-bubble-box') as HTMLElement;
-const levelBubbleDot = document.getElementById('level-bubble-dot') as HTMLElement;
+const voiceMeterFill = document.getElementById('voice-meter-fill') as HTMLElement;
+const voiceStatus = document.getElementById('voice-status') as HTMLElement;
 
 const btnHidConnect = document.getElementById('btn-hid-connect') as HTMLButtonElement;
-const btnCapture = document.getElementById('btn-capture') as HTMLButtonElement;
-const btnToggleGod = document.getElementById('btn-toggle-god') as HTMLButtonElement;
+const btnOpenGod = document.getElementById('btn-open-god') as HTMLButtonElement;
 const btnCloseGod = document.getElementById('btn-close-god') as HTMLButtonElement;
-const btnResetGame = document.getElementById('btn-reset-game') as HTMLButtonElement;
 const godDrawer = document.getElementById('god-drawer') as HTMLElement;
-const godSlidersRoot = document.getElementById('god-sliders-root') as HTMLElement;
-
-const voicePill = document.getElementById('voice-pill') as HTMLElement;
-const voiceStatus = document.getElementById('voice-status') as HTMLElement;
-const voiceMeterFill = document.getElementById('voice-meter-fill') as HTMLElement;
-
-const hidHelpModal = document.getElementById('hid-help-modal') as HTMLElement;
-const btnHidBroadScan = document.getElementById('btn-hid-broad-scan') as HTMLButtonElement;
-const btnHidHelpClose = document.getElementById('btn-hid-help-close') as HTMLButtonElement;
+const godContainer = document.getElementById('god-panel-container') as HTMLElement;
+const btnToggleMouse = document.getElementById('btn-toggle-mouse') as HTMLButtonElement;
+const btnCaptureSnap = document.getElementById('btn-capture-snap') as HTMLButtonElement;
 
 const polaroidModal = document.getElementById('polaroid-modal') as HTMLElement;
-const polaroidPreview = document.getElementById('polaroid-preview') as HTMLImageElement;
-const btnPolaroidClose = document.getElementById('btn-polaroid-close') as HTMLButtonElement;
-const btnPolaroidDownload = document.getElementById('btn-polaroid-download') as HTMLAnchorElement;
+const polaroidImg = document.getElementById('polaroid-img') as HTMLImageElement;
+const btnDownloadPolaroid = document.getElementById('btn-download-polaroid') as HTMLAnchorElement;
+const btnClosePolaroid = document.getElementById('btn-close-polaroid') as HTMLButtonElement;
 
-function populateQuickThemeSelect(): void {
-  const groups = new Map<string, typeof THEMES>();
-  for (const theme of THEMES) {
-    const list = groups.get(theme.group) ?? [];
-    list.push(theme);
-    groups.set(theme.group, list);
-  }
-  groups.forEach((items, groupName) => {
-    const og = document.createElement('optgroup');
-    og.label = groupName;
-    for (const t of items) {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = `🎨 ${t.name}`;
-      og.appendChild(opt);
-    }
-    quickThemeSelect.appendChild(og);
-  });
-  quickThemeSelect.value = config.themeId;
-}
+const hidHelpModal = document.getElementById('hid-help-modal') as HTMLElement;
+const hidModalMsg = document.getElementById('hid-modal-msg') as HTMLElement;
+const btnHidBroadScan = document.getElementById('btn-hid-broad-scan') as HTMLButtonElement;
+const btnHidRetry = document.getElementById('btn-hid-retry') as HTMLButtonElement;
+const btnHidClose = document.getElementById('btn-hid-close') as HTMLButtonElement;
 
-function syncThemeChrome(): void {
-  const theme = getThemeById(config.themeId);
-  quickThemeSelect.value = theme.id;
-  if (theme.badge) {
-    themeBadgeImg.src = theme.badge;
-    themeBadgeImg.style.display = 'inline-block';
-  } else {
-    themeBadgeImg.style.display = 'none';
-  }
-}
+const buttonPills = new Map<string, HTMLElement>();
+document.querySelectorAll<HTMLElement>('#button-pills .key-pill').forEach((el) => {
+  const key = el.dataset.btn;
+  if (key) buttonPills.set(key, el);
+});
 
-populateQuickThemeSelect();
-syncThemeChrome();
+// Sync title & version directly from root game.json
+document.title = `${gameMeta.title} · StadiaWave`;
+titleEl.textContent = gameMeta.title;
+versionEl.textContent = `v${gameMeta.version}`;
 
-function spawnCallout(c: FloatingCallout): void {
+const RING_RADIUS = 102;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+gaugeSweetBand.setAttribute('stroke-dasharray', `0 ${RING_CIRC}`);
+gaugeR2Arc.setAttribute('stroke-dasharray', `0 ${RING_CIRC}`);
+
+function showCallout(text: string): void {
   const el = document.createElement('div');
-  el.className = 'floating-callout';
-  el.style.left = `${c.xPx}px`;
-  el.style.top = `${c.yPx}px`;
-  el.style.color = c.color;
-  el.textContent = c.text;
+  el.className = 'toast-callout';
+  el.textContent = text;
+  calloutLayer.innerHTML = '';
   calloutLayer.appendChild(el);
-  setTimeout(() => el.remove(), 1550);
+  window.setTimeout(() => {
+    if (el.parentNode === calloutLayer) calloutLayer.removeChild(el);
+  }, 1900);
 }
+
+function updateMouseButtonLabel(): void {
+  btnToggleMouse.textContent = config.mouseControlEnabled ? '🖱️ 关闭鼠标模拟' : '🖱️ 开启鼠标模拟';
+  btnToggleMouse.classList.toggle('connected', config.mouseControlEnabled);
+}
+
+let godOpen = false;
+function toggleGodPanel(force?: boolean): void {
+  godOpen = force ?? !godOpen;
+  godDrawer.classList.toggle('open', godOpen);
+}
+
+const stage = new StarterStage(canvas);
+
+const voice = new VoiceSpellController({
+  onStatusChange(statusText, isListening, volume01) {
+    voiceStatus.textContent = statusText;
+    voiceMeterFill.style.width = `${Math.round((isListening ? volume01 : 0) * 100)}%`;
+  },
+  onSpellTriggered(spell, transcript, viaRoar) {
+    stage.applyVoiceSpell(spell);
+    input.rumble(0.65, 0.45, 220);
+    showCallout(`${spell.badge}：${spell.name}${viaRoar ? '（声波触发）' : `「${transcript}」`}`);
+  },
+});
+
+const input = new StadiaInputManager(canvas, () => config, {
+  onTriggerRelease(power, usedPlateauLock) {
+    const { isGolden } = stage.triggerPulse(power, config);
+    input.rumble(isGolden ? 0.8 : 0.32, isGolden ? 0.6 : 0.18, isGolden ? 180 : 95);
+    const modeTag = usedPlateauLock ? '平台锁定' : '模拟释放';
+    showCallout(
+      isGolden
+        ? `🌟 黄金甜点脉冲！R2=${power} (${modeTag})`
+        : `⚡ 释放脉冲 R2=${power}/255 (${modeTag})`
+    );
+  },
+  onButtonDown(button) {
+    stage.handleButtonDown(button);
+  },
+  onAssistantDown() {
+    voice.startListening();
+  },
+  onAssistantUp() {
+    voice.stopListening();
+  },
+  onCapture() {
+    openPolaroidSnapshot();
+  },
+  onToggleGodPanel() {
+    toggleGodPanel();
+  },
+});
 
 const godPanel = new GodModePanel({
-  container: godSlidersRoot,
+  container: godContainer,
   config,
-  categories: ['trigger', 'aim', 'physics', 'backdoor'],
-  showThemePicker: true,
-  onChange: () => {
-    syncThemeChrome();
-    engine.applyTheme(config.themeId);
+  onChange() {
+    updateMouseButtonLabel();
   },
-  onReset: () => {
-    syncThemeChrome();
-    engine.applyTheme(config.themeId);
+  onReset() {
+    updateMouseButtonLabel();
+    showCallout('↺ 已恢复默认参数');
   },
 });
 
-quickThemeSelect.addEventListener('change', () => {
-  config.themeId = quickThemeSelect.value;
-  godPanel.syncFromConfig();
-  syncThemeChrome();
-  engine.applyTheme(config.themeId);
-  quickThemeSelect.blur();
-});
-
-const engine = new ArcheryEngine({
-  canvas,
-  mode: 'game',
-  getConfig: () => config,
-  onCallout: spawnCallout,
-  onHudUpdate: updateHud,
-});
-
-const voiceSpell = new VoiceSpellController({
-  onStatusChange: (text, listening, vol01) => {
-    voiceStatus.textContent = text;
-    voicePill.classList.toggle('listening', listening);
-    voiceMeterFill.style.width = `${Math.round(vol01 * 100)}%`;
-  },
-  onSpellTriggered: (spell) => {
-    engine.applySpell(spell);
-    inputManager.rumble(0.35, 0.7, 160);
-  },
-});
-
-function takePolaroidSnapshot(): void {
-  shutterFlash.classList.add('active');
-  audioSynth.playShutter();
-  setTimeout(() => shutterFlash.classList.remove('active'), 110);
-
-  const theme = getThemeById(config.themeId);
-  const dataUrl = engine.capturePolaroid(`黄金 128 · ${theme.name}`);
-  polaroidPreview.src = dataUrl;
-  btnPolaroidDownload.href = dataUrl;
+function openPolaroidSnapshot(): void {
+  const dataUrl = stage.capturePolaroid(
+    gameMeta.title,
+    gameMeta.tagline.slice(0, 32),
+    input.state.r2Raw
+  );
+  polaroidImg.src = dataUrl;
+  btnDownloadPolaroid.href = dataUrl;
+  btnDownloadPolaroid.download = `${gameMeta.slug || 'stadiawave'}-moment.png`;
   polaroidModal.classList.add('open');
+  input.setTriggerBlocked(true);
 }
 
-const inputManager = new StadiaInputManager(canvas, () => config, {
-  onShoot: (power) => {
-    engine.shootArrow(power);
-  },
-  onAssistantDown: () => {
-    voiceSpell.startListening();
-  },
-  onAssistantUp: () => {
-    voiceSpell.stopListening();
-  },
-  onCapture: () => {
-    takePolaroidSnapshot();
-  },
-  onToggleGodPanel: () => {
-    setDrawerOpen(!drawerOpen);
-  },
-});
-
-function setDrawerOpen(open: boolean): void {
-  drawerOpen = open;
-  godDrawer.classList.toggle('open', open);
+function closePolaroidModal(): void {
+  polaroidModal.classList.remove('open');
+  input.setTriggerBlocked(false);
 }
-
-btnToggleGod.addEventListener('click', () => setDrawerOpen(!drawerOpen));
-btnCloseGod.addEventListener('click', () => setDrawerOpen(false));
-btnCapture.addEventListener('click', takePolaroidSnapshot);
-btnPolaroidClose.addEventListener('click', () => polaroidModal.classList.remove('open'));
-polaroidModal.addEventListener('click', (ev) => {
-  if (ev.target === polaroidModal) polaroidModal.classList.remove('open');
-});
-
-btnEnableMouse.addEventListener('click', () => {
-  config.mouseControlEnabled = true;
-  godPanel.syncFromConfig();
-});
 
 async function handleHidConnect(broadScan = false): Promise<void> {
-  const res = await inputManager.requestHidConnect(broadScan);
-  if (res.ok) {
-    btnHidConnect.textContent = '✅ Assistant 语音键已启用';
+  const result = await input.requestHidConnect(broadScan);
+  if (result.ok) {
+    btnHidConnect.textContent = '✅ WebHID 已连接';
     btnHidConnect.classList.add('connected');
     hidHelpModal.classList.remove('open');
-  } else if (res.reason !== 'unsupported') {
+    showCallout(result.message);
+  } else {
+    hidModalMsg.textContent = result.message;
     hidHelpModal.classList.add('open');
-  } else {
-    alert(res.message);
   }
 }
 
-btnHidConnect.addEventListener('click', () => void handleHidConnect(false));
-btnHidBroadScan.addEventListener('click', () => void handleHidConnect(true));
-btnHidHelpClose.addEventListener('click', () => hidHelpModal.classList.remove('open'));
-hidHelpModal.addEventListener('click', (ev) => {
-  if (ev.target === hidHelpModal) hidHelpModal.classList.remove('open');
+btnHidConnect.addEventListener('click', () => {
+  void handleHidConnect(false);
+});
+btnHidRetry.addEventListener('click', () => {
+  void handleHidConnect(false);
+});
+btnHidBroadScan.addEventListener('click', () => {
+  void handleHidConnect(true);
+});
+btnHidClose.addEventListener('click', () => {
+  hidHelpModal.classList.remove('open');
 });
 
-btnResetGame.addEventListener('click', () => {
-  engine.resetRound(true);
+btnOpenGod.addEventListener('click', () => toggleGodPanel(true));
+btnCloseGod.addEventListener('click', () => toggleGodPanel(false));
+
+btnToggleMouse.addEventListener('click', () => {
+  config.mouseControlEnabled = !config.mouseControlEnabled;
+  godPanel.syncFromConfig();
+  updateMouseButtonLabel();
+  showCallout(config.mouseControlEnabled ? '🖱️ 已开启鼠标/WASD 模拟' : '已关闭鼠标模拟（仅手柄输入）');
 });
 
-// Parent Co-op Keyboard + Click Actions with clear visual 5s cooldowns!
-interface CoopSlot {
-  id: string;
-  baseLabel: string;
-  durationMs: number;
-  until: number;
-  wasOnCd: boolean;
-  btn: HTMLButtonElement;
-  overlay: HTMLElement;
-  textEl: HTMLElement;
-}
+btnCaptureSnap.addEventListener('click', openPolaroidSnapshot);
+btnClosePolaroid.addEventListener('click', closePolaroidModal);
 
-const COOP_DEFS: Record<string, { baseLabel: string; durationMs: number }> = {
-  '1': { baseLabel: '[1] 清风护盾', durationMs: 5000 },
-  '2': { baseLabel: '[2] 减速光环', durationMs: 5000 },
-  '3': { baseLabel: '[3] 刮一阵妖风', durationMs: 5000 },
-  '4': { baseLabel: '[4] 放顽皮假靶', durationMs: 5000 },
-  left: { baseLabel: '[←] 移靶', durationMs: 1500 },
-  right: { baseLabel: '[→] 移靶', durationMs: 1500 },
-};
+window.addEventListener('resize', () => stage.resize());
 
-const coopSlots = new Map<string, CoopSlot>();
-document.querySelectorAll<HTMLButtonElement>('[data-coop]').forEach((btn) => {
-  const act = btn.dataset.coop;
-  if (!act || !COOP_DEFS[act]) return;
-  const overlay = btn.querySelector('.cd-overlay') as HTMLElement;
-  const textEl = btn.querySelector('.cd-text') as HTMLElement;
-  coopSlots.set(act, {
-    id: act,
-    baseLabel: COOP_DEFS[act].baseLabel,
-    durationMs: COOP_DEFS[act].durationMs,
-    until: 0,
-    wasOnCd: false,
-    btn,
-    overlay,
-    textEl,
-  });
-  btn.addEventListener('click', () => runCoopAction(act));
-});
+updateMouseButtonLabel();
 
-function runCoopAction(action: string): void {
-  const slot = coopSlots.get(action);
-  if (!slot) return;
-  const now = performance.now();
-  if (slot.until > now) return;
+let lastFrame = performance.now();
+function loop(now: number): void {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+  lastFrame = now;
 
-  slot.until = now + slot.durationMs;
-  if (action === '1') engine.triggerWindShield();
-  else if (action === '2') engine.triggerSlowAura();
-  else if (action === '3') engine.triggerEvilGust();
-  else if (action === '4') engine.spawnDecoyTarget();
-  else if (action === 'left') engine.nudgeTargets(-1);
-  else if (action === 'right') engine.nudgeTargets(1);
-}
+  const st = input.update(now);
+  const hud = stage.update(dt, st, config);
 
-function updateCoopCooldownUI(now: number): void {
-  coopSlots.forEach((slot) => {
-    const remMs = slot.until - now;
-    if (remMs > 0) {
-      slot.wasOnCd = true;
-      const pct = Math.min(100, (remMs / slot.durationMs) * 100);
-      slot.btn.classList.add('on-cd');
-      slot.btn.disabled = true;
-      slot.overlay.style.width = `${pct.toFixed(1)}%`;
-      slot.textEl.textContent = `${slot.baseLabel} ${(remMs / 1000).toFixed(1)}s`;
-    } else {
-      slot.btn.classList.remove('on-cd');
-      slot.btn.disabled = false;
-      slot.overlay.style.width = '0%';
-      slot.textEl.textContent = slot.baseLabel;
-      if (slot.wasOnCd) {
-        slot.wasOnCd = false;
-        slot.btn.classList.add('just-ready');
-        setTimeout(() => slot.btn.classList.remove('just-ready'), 580);
-      }
-    }
-  });
-}
-
-window.addEventListener('keydown', (ev) => {
-  const target = ev.target as HTMLElement | null;
-  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-    return;
-  }
-  if (ev.repeat && ev.code !== 'ArrowLeft' && ev.code !== 'ArrowRight') return;
-
-  if (ev.key === '1' || ev.key === '2' || ev.key === '3' || ev.key === '4') {
-    runCoopAction(ev.key);
-  } else if (ev.code === 'ArrowLeft') {
-    ev.preventDefault();
-    runCoopAction('left');
-  } else if (ev.code === 'ArrowRight') {
-    ev.preventDefault();
-    runCoopAction('right');
-  } else if (ev.code === 'Escape') {
-    polaroidModal.classList.remove('open');
-    hidHelpModal.classList.remove('open');
-    setDrawerOpen(false);
-  }
-});
-
-const ARC_CIRCUMFERENCE = 2 * Math.PI * 46;
-
-function updateHud(hud: HudSnapshot): void {
-  const inp = inputManager.state;
-  const now = performance.now();
-  updateCoopCooldownUI(now);
-
-  hudScore.textContent = String(hud.score);
-  hudHits.textContent = `${hud.hitsCount}/${hud.shotsFired}`;
-  hudStreak.textContent = String(hud.streak);
-  inputSourceLabel.textContent = inp.sourceLabel;
-  powerBadge.textContent = `R2: ${inp.r2Raw} / 255`;
-
-  btnEnableMouse.style.display =
-    !inp.gamepadConnected && !inp.hidConnected && !config.mouseControlEnabled ? 'inline-flex' : 'none';
-
-  if (inp.hidConnected && !btnHidConnect.classList.contains('connected')) {
-    btnHidConnect.textContent = '✅ Assistant 语音键已启用';
+  sourceChip.textContent = st.sourceLabel;
+  if (st.hidConnected) {
+    btnHidConnect.textContent = '✅ WebHID 已连接';
     btnHidConnect.classList.add('connected');
   }
 
-  const w = hud.effectiveWind;
-  if (hud.windShieldRemaining > 0 || hud.calmWindRemaining > 0) {
-    hudWindChip.textContent = '🛡️ 护盾/无风中';
-  } else if (Math.abs(w) < 0.25) {
-    hudWindChip.textContent = '🍃 微风平衡';
-  } else {
-    hudWindChip.textContent = w > 0 ? `🌬️ 右风 +${w.toFixed(1)}` : `🌬️ 左风 ${w.toFixed(1)}`;
-  }
+  hudR2.textContent = String(st.r2Raw);
+  hudL2.textContent = String(st.l2Raw);
+  hudPulses.textContent = String(hud.pulseCount);
+  hudTimeScale.textContent = hud.activeEffectLabel
+    ? `${hud.activeEffectLabel} · ${hud.timeScale.toFixed(1)}×`
+    : `${hud.timeScale.toFixed(1)}×`;
+  r2Chip.classList.toggle('sweet', st.inSweetSpot);
 
-  const frac = inp.r2Raw / 255;
-  tensionArcFill.style.strokeDasharray = `${(frac * ARC_CIRCUMFERENCE).toFixed(1)} ${ARC_CIRCUMFERENCE}`;
-  const overdraw = config.snapThreshold < 255 && inp.r2Raw >= config.snapThreshold - 14;
-  tensionArcFill.style.stroke = hud.bowSnapped
-    ? '#ef4444'
-    : inp.inSweetSpot
-      ? '#10b981'
-      : overdraw
-        ? '#ef4444'
-        : '#f59e0b';
+  // Update center SVG R2 arc & sweet-spot band
+  const r2Len = (st.r2Raw / 255) * RING_CIRC;
+  gaugeR2Arc.setAttribute('stroke-dasharray', `${r2Len} ${RING_CIRC}`);
+  const sweetStart = Math.max(0, config.triggerSweetCenter - config.triggerSweetTolerance);
+  const sweetEnd = Math.min(255, config.triggerSweetCenter + config.triggerSweetTolerance);
+  const sweetLen = ((sweetEnd - sweetStart) / 255) * RING_CIRC;
+  const sweetOffset = -((sweetStart / 255) * RING_CIRC);
+  gaugeSweetBand.setAttribute('stroke-dasharray', `${sweetLen} ${RING_CIRC}`);
+  gaugeSweetBand.setAttribute('stroke-dashoffset', String(sweetOffset));
+  gaugeR2Arc.setAttribute(
+    'stroke',
+    st.inSweetSpot ? '#10b981' : st.r2Raw > sweetEnd ? '#ef4444' : '#0ea5e9'
+  );
+  gaugeReadout.textContent = st.inSweetSpot
+    ? `🌟 黄金甜点! R2 ${st.r2Raw} / 255`
+    : `R2 ${st.r2Raw} / 255 · 目标 ${config.triggerSweetCenter}`;
+  gaugeReadout.classList.toggle('sweet', st.inSweetSpot);
 
-  const sweetFracWidth = Math.min(1, (config.sweetTolerance * 2) / 255);
-  const sweetStartFrac = Math.max(0, (config.idealPower - config.sweetTolerance) / 255);
-  tensionSweetBand.style.strokeDasharray = `${(sweetFracWidth * ARC_CIRCUMFERENCE).toFixed(1)} ${ARC_CIRCUMFERENCE}`;
-  tensionSweetBand.style.strokeDashoffset = `${(-sweetStartFrac * ARC_CIRCUMFERENCE).toFixed(1)}`;
-  tensionSweetBand.style.opacity = '0.85';
+  // Live button pills
+  buttonPills.get('l1')?.classList.toggle('active', st.l1Held);
+  buttonPills.get('r1')?.classList.toggle('active', st.r1Held);
+  buttonPills.get('l3')?.classList.toggle('active', st.l3Held);
+  buttonPills.get('a')?.classList.toggle('active', st.aHeld);
+  buttonPills.get('b')?.classList.toggle('active', st.bHeld);
+  buttonPills.get('x')?.classList.toggle('active', st.xHeld);
+  buttonPills.get('y')?.classList.toggle('active', st.yHeld);
+  buttonPills.get('assistant')?.classList.toggle('active', st.assistantHeld);
+  buttonPills.get('capture')?.classList.toggle('active', st.captureHeld);
 
-  crosshairAnchor.classList.toggle('in-sweet', inp.inSweetSpot && !hud.bowSnapped);
-  crosshairAnchor.classList.toggle('overdraw', overdraw || hud.bowSnapped);
-  crosshairRing.style.transform = `translate(${hud.swayVisualX.toFixed(1)}px, ${hud.swayVisualY.toFixed(1)}px)`;
-
-  if (config.steadyingMode === 'breath-l3') {
-    breathHud.style.display = 'flex';
-    levelBubbleBox.style.display = 'none';
-    const pct = Math.round(hud.breathRemaining01 * 100);
-    breathFill.style.width = `${pct}%`;
-    breathFill.style.background = hud.outOfBreath ? '#ef4444' : hud.isFocusedHold ? '#10b981' : '#38bdf8';
-
-    breathHud.classList.toggle('focused', hud.isFocusedHold);
-    breathHud.classList.toggle('gasping', hud.outOfBreath);
-    focusVignette.classList.toggle('focused', hud.isFocusedHold);
-    focusVignette.classList.toggle('gasping', hud.outOfBreath);
-
-    if (hud.outOfBreath) {
-      breathLabel.textContent = '😮‍💨 憋不住了！快松 L3 换气！';
-    } else if (hud.isFocusedHold) {
-      const remSec = (hud.breathRemaining01 * config.breathMaxSeconds).toFixed(1);
-      breathLabel.textContent = `🎯 屏息锁稳 ${remSec}s`;
-    } else {
-      breathLabel.textContent = pct < 98 ? `🫁 换气恢复中 ${pct}%` : '🫁 按住 L3 屏息稳弓';
-    }
-  } else {
-    breathHud.style.display = 'none';
-    levelBubbleBox.style.display = 'flex';
-    focusVignette.classList.remove('focused', 'gasping');
-    levelBubbleDot.style.transform = `translate(${hud.levelBubbleX * 9}px, ${hud.levelBubbleY * 9}px)`;
-  }
-}
-
-window.addEventListener('resize', () => engine.resize());
-
-let prevTime = performance.now();
-function loop(now: number): void {
-  const dt = (now - prevTime) / 1000;
-  prevTime = now;
-  const input = inputManager.update(now);
-  engine.update(dt, input, (s, w, ms) => inputManager.rumble(s, w, ms));
   requestAnimationFrame(loop);
 }
+
 requestAnimationFrame(loop);

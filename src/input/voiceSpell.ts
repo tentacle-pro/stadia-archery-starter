@@ -28,7 +28,7 @@ export class VoiceSpellController {
     this.latestTranscript = '';
     this.spellFiredThisHold = false;
     this.peakVolume = 0;
-    this.callbacks.onStatusChange?.('正在聆听咒语…（例如喊“救命”、“定住”、“顺风”、“变大”）', true, 0);
+    this.callbacks.onStatusChange?.('正在聆听语音指令…（例如喊“加速”、“定住”、“变大”、“彩虹”）', true, 0);
 
     const SpeechCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechCtor) {
@@ -105,11 +105,11 @@ export class VoiceSpellController {
           true
         );
       } else {
-        this.callbacks.onStatusChange?.('按住 Assistant / [V] 喊出魔法咒语', false, 0);
+        this.callbacks.onStatusChange?.('按住 Assistant / △Y / [V] 喊出语音指令', false, 0);
         return;
       }
     }
-    this.callbacks.onStatusChange?.('按住 Assistant / [V] 喊出魔法咒语', false, 0);
+    this.callbacks.onStatusChange?.('按住 Assistant / △Y / [V] 喊出语音指令', false, 0);
   }
 
   private async startMicMeter(): Promise<void> {
