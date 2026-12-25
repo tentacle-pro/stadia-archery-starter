@@ -56,6 +56,9 @@ function checkGameJson() {
   }
 
   if (typeof meta.slug === 'string') {
+    if (meta.slug.length < 2 || meta.slug.length > 48) {
+      errors.push(`game.json slug "${meta.slug}" 长度必须在 2–48 个字符之间`);
+    }
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(meta.slug)) {
       errors.push(`game.json slug "${meta.slug}" 不合法，只能包含小写字母、数字和连字符 (-)`);
     }
@@ -72,9 +75,18 @@ function checkGameJson() {
     }
   }
 
+  if (meta.title === '我的 StadiaWave 新游戏') {
+    warnings.push('game.json title 仍是默认占位标题，投稿前建议改成游戏真名');
+  }
+  if (typeof meta.tagline === 'string' && meta.tagline.includes('改完玩法请同步更新 game.json')) {
+    warnings.push('game.json tagline 仍是默认占位简介，投稿前建议改成一句话玩法介绍');
+  }
+
   if (typeof meta.cover === 'string') {
     if (!meta.cover.startsWith('./assets/')) {
       errors.push(`game.json cover "${meta.cover}" 必须使用相对路径 ./assets/...`);
+    } else if (!/\.(png|jpe?g|webp|gif|svg)$/i.test(meta.cover)) {
+      errors.push(`game.json cover "${meta.cover}" 仅支持 .png/.jpg/.webp/.gif/.svg 格式`);
     } else {
       const coverPath = resolve(ROOT, 'public', meta.cover.slice(2));
       if (!existsSync(coverPath)) {

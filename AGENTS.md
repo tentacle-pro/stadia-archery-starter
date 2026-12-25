@@ -137,20 +137,36 @@
 
 ---
 
-## 七、自检与发布上线（`api.builderclub.io` → `play.builderclub.io`）
+## 七、自检与提交审核完整流程（本地无 Git 文件夹通用 SOP）
 
-在投稿或发布前，依次运行：
+当用户说 **“帮我提交游戏” / “发布到 builderclub” / “提交审核”** 时，请严格按以下 **5 步** 执行：
 
-```bash
-npm run build
-npm run check:publish -- --strict
-```
-
-1. **首次投稿（免预先申请 `slug` 密钥）**：复制 `.publish.example` 为 `.publish.local`，填入 **`PUBLISH_INVITE_CODE`**（工作坊/社区邀请码）或 **`SWAV_ENTITLEMENT_TOKEN`**（正版 StadiaWave 硬件凭证），可顺带填写 `PUBLISH_CONTACT` 方便接收密钥，然后运行：
+1. **核对并补全 `game.json`（作品身份证）**
+   - 确认 `slug` 已从占位 `my-stadia-game` 改为 **2–48 位小写字母/数字/连字符**的唯一短名（不可用保留字）；
+   - 根据实际做出来的游戏补全 `title`、`tagline`、`author`、`version`、`genre`、`players`、`recommendedAge`、`stadiaFeatures` 与 `controls`。
+2. **检查封面图**
+   - 确认 `game.json` 的 `cover` 指向 `public/assets/...` 下真实存在的文件（支持 `.svg` / `.png` / `.jpg` / `.webp` / `.gif`）；
+   - 如果仍是底座通用封面 `cover.svg`，主动问用户是否先按 `.agents/skills/svg-game-asset/SKILL.md` 为本作画一张专属矢量封面 `public/assets/cover.svg`。
+3. **构建与严格自检**
+   - 运行：
+     ```bash
+     npm run build
+     npm run check:publish -- --strict
+     ```
+   - 若检测到根绝对路径 `/assets/` 或裸 `localStorage.` 调用，**主动修好**后重新自检直到通过。
+4. **确认发布凭证（严禁瞎编！）**
+   - 检查项目根目录是否已有 `.publish.local`（或终端环境变量已传入凭证）；如无，向用户询问：
+     - **首次投稿**：索要 `PUBLISH_INVITE_CODE`（邀请码）或 `SWAV_ENTITLEMENT_TOKEN`（正版 StadiaWave 硬件凭证），以及可选的 `PUBLISH_CONTACT`（微信/邮箱，用于审核通过后接收专属密钥）；
+     - **审核后更新 / 工作坊席位**：索要 `PUBLISH_SLUG` 与 `PUBLISH_TOKEN=bcg_...`。
+   - 帮用户写入 `.publish.local` 后，**提醒用户**：如果当前文件夹**没有用 Git 管理**，将来手动打包发给别人时**务必先排除 `.publish.local`**（以免泄露口令/邀请码）。
+5. **先预演再提交，并汇报链接**
    ```bash
-   npm run publish
+   npm run publish -- --dry-run   # 可选：确认 slug、标题、封面、鉴权模式和文件体积
+   npm run publish                # 正式增量上传至 https://api.builderclub.io
    ```
-   投稿会进入审核队列并返回隔离预览地址 **`https://preview.builderclub.io/<release_id>/`**。
-2. **审核上线与自动签发密钥**：管理员在 `https://api.builderclub.io/admin/games` 试玩点击 **Approve** 后，作品正式上线到 **`https://play.builderclub.io/<slug>/`**，平台同时签发**仅绑定该 `<slug>` 的 `bcg_...` 专属更新密钥**。
-3. **后续持续更新**：将收到的 `PUBLISH_SLUG` 与 `PUBLISH_TOKEN=bcg_...` 填入 `.publish.local`，每次改完直接 `npm run publish`（仅上传变更文件；若作品被设为免审直发则秒上线，否则进入新预览等待切换）。
-   *（严禁向他人泄露或提交 `.publish.local` 中的任何密钥/邀请码。）*
+   完成后把终端输出的以下信息清楚告诉用户：
+   - 隔离预览地址：**`https://preview.builderclub.io/<release_id>/`**（可先打开自测）；
+   - 正式地址：**`https://play.builderclub.io/<slug>/`**；
+   - 若状态为 `pending`，提示管理员在 **`https://api.builderclub.io/admin/games`** 试玩并点击 **Approve**，通过后会签发仅绑定该 `<slug>` 的 `bcg_...` 专属更新密钥（以后改版填入 `PUBLISH_TOKEN` 即可一键更新）。
+
+> **如果是基于旧版底座（v1 / 无 Git）做的游戏**：缺少 `game.json`、`scripts/publish.mjs`、`scripts/check-publish.mjs` 或 `.publish.example` 时，可从 `https://github.com/tentacle-pro/stadiawave-game-starter` 同步这几个文件，并在 `package.json` 的 `scripts` 里补上 `"publish": "node scripts/publish.mjs"` 和 `"check:publish": "node scripts/check-publish.mjs"`（`scripts/publish.mjs` 会在 `dist/game.json` 缺失时自动补拷一份）。
