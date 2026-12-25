@@ -2,6 +2,7 @@
 
 用一块 **ESP32-S3 (`StadiaWave`)** 适配器复活 **Google Stadia 手柄**，结合 **TypeScript + Three.js** 与 AI 编程智能体，把任意脑洞变成可在浏览器直连手柄游玩、并提交上线到 **`play.builderclub.io`** 的 Web 游戏！
 
+> 一键下载最新底座包：**[play.builderclub.io/starter/stadiawave-starter-latest.zip](https://play.builderclub.io/starter/stadiawave-starter-latest.zip)**（国内海外直连秒下，推送 `v*` 标签或手动运行 GitHub Action 自动双发至 GitHub Releases 与 R2 镜像）  
 > 底座仓库：**[github.com/tentacle-pro/stadiawave-game-starter](https://github.com/tentacle-pro/stadiawave-game-starter)** · 了解硬件与套件：**[builderclub.io/p/stadia-wave](https://builderclub.io/p/stadia-wave)**  
 > 早期完整「3D 射箭共创工作坊版（含 9 套主题 / 后门演示 / 投影 PPT）」已安全归档在 git 分支 **`archive/archery-v1`**（标签 `archery-v1`）。
 

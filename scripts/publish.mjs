@@ -20,6 +20,7 @@ const RESERVED_SLUGS = new Set([
   'static',
   'play',
   'games',
+  'starter',
   'studio',
   'login',
   'logout',
@@ -43,10 +44,14 @@ const COVER_EXT_PATTERN = /\.(png|jpe?g|webp|gif|svg)$/i;
 
 /**
  * Lightweight `.env` loader compatible with Node 18 / 20 / 22 / 24.
- * Existing shell environment variables take precedence over `.publish.local`.
+ * Pre-existing shell environment variables take precedence over `.publish.local`,
+ * while later lines inside `.publish.local` cleanly override earlier duplicate keys.
  */
 async function loadLocalEnvFile(filePath) {
   if (!existsSync(filePath)) return;
+  const presetEnvKeys = new Set(
+    Object.keys(process.env).filter((k) => process.env[k] !== undefined && process.env[k] !== '')
+  );
   const raw = await readFile(filePath, 'utf-8');
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -55,7 +60,7 @@ async function loadLocalEnvFile(filePath) {
     if (eqIdx <= 0) continue;
     const key = trimmed.slice(0, eqIdx).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    if (process.env[key] !== undefined && process.env[key] !== '') continue;
+    if (presetEnvKeys.has(key)) continue;
 
     let value = trimmed.slice(eqIdx + 1).trim();
     if (

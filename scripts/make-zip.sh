@@ -17,7 +17,7 @@ import zipfile
 root_dir = sys.argv[1]
 out_zip = sys.argv[2]
 
-exclude_dirs = {'node_modules', '.git', 'dist', 'release', '.wrangler'}
+exclude_dirs = {'node_modules', '.git', '.github', 'dist', 'release', '.wrangler'}
 exclude_files = {'.DS_Store', '.env'}
 top_folder = 'stadiawave-starter'
 file_count = 0
@@ -37,3 +37,7 @@ with zipfile.ZipFile(out_zip, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
 size_kb = os.path.getsize(out_zip) / 1024
 print(f"Packed {file_count} files -> {out_zip} ({size_kb:.1f} KB)")
 PY
+
+LATEST_ZIP="$OUT_DIR/stadiawave-starter-latest.zip"
+cp -f "$OUT_ZIP" "$LATEST_ZIP"
+echo "Latest alias -> $LATEST_ZIP"

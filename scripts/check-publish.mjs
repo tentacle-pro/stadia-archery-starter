@@ -14,6 +14,7 @@ const RESERVED_SLUGS = new Set([
   'static',
   'play',
   'games',
+  'starter',
   'studio',
   'login',
   'logout',

@@ -1,0 +1,74 @@
+name: Release Starter Zip
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (optional, defaults to v<package.json version>)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  pack-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pack clean starter zip
+        id: pack
+        run: |
+          bash scripts/make-zip.sh
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.release_tag }}"
+            if [[ -z "$TAG" ]]; then
+              TAG="v${PKG_VERSION}"
+            fi
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          test -f release/stadiawave-starter-latest.zip
+          ls -lh release/
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.pack.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/stadiawave-starter-*.zip --clobber
+          else
+            gh release create "$TAG" release/stadiawave-starter-*.zip \
+              --title "StadiaWave Starter ${TAG}" \
+              --generate-notes
+          fi
+
+      - name: Sync latest zip mirror to api.builderclub.io R2
+        env:
+          STARTER_UPLOAD_TOKEN: ${{ secrets.STARTER_UPLOAD_TOKEN }}
+          TAG: ${{ steps.pack.outputs.tag }}
+        run: |
+          if [[ -z "${STARTER_UPLOAD_TOKEN}" ]]; then
+            echo "STARTER_UPLOAD_TOKEN secret is not set; skipping R2 mirror sync."
+            exit 0
+          fi
+          curl -fsS -X PUT \
+            -H "Authorization: Bearer ${STARTER_UPLOAD_TOKEN}" \
+            -H "Content-Type: application/zip" \
+            --data-binary "@release/stadiawave-starter-latest.zip" \
+            "https://api.builderclub.io/api/v1/starter/latest?version=${TAG}"
+          echo ""
+          echo "Synced starter mirror (${TAG}) to https://play.builderclub.io/starter/stadiawave-starter-latest.zip"
