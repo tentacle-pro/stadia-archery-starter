@@ -18,15 +18,7 @@ root_dir = sys.argv[1]
 out_zip = sys.argv[2]
 
 exclude_dirs = {'node_modules', '.git', 'dist', 'release', '.wrangler'}
-exclude_files = {'.DS_Store', '.env', 'wrangler.jsonc'}
-# Keep student publish client (scripts/publish.mjs, publish/shared.mjs, .publish.example),
-# exclude maintainer-only Worker gateway & team token generator files.
-exclude_relpaths = {
-    'scripts/team-cards.mjs',
-    'publish/worker.mjs',
-    'publish/gallery.mjs',
-    'publish/README.md',
-}
+exclude_files = {'.DS_Store', '.env'}
 top_folder = 'stadiawave-starter'
 file_count = 0
 
@@ -38,8 +30,6 @@ with zipfile.ZipFile(out_zip, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
                 continue
             abs_path = os.path.join(dirpath, name)
             rel_path = os.path.relpath(abs_path, root_dir).replace(os.sep, '/')
-            if rel_path in exclude_relpaths:
-                continue
             arcname = os.path.join(top_folder, rel_path)
             zf.write(abs_path, arcname)
             file_count += 1

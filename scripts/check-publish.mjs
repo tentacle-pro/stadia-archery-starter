@@ -22,6 +22,10 @@ const RESERVED_SLUGS = new Set([
   'e',
   'blog',
   'index',
+  'healthz',
+  'games.json',
+  'favicon.ico',
+  'robots.txt',
 ]);
 const PLACEHOLDER_SLUG = 'my-stadia-game';
 

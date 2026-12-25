@@ -58,11 +58,11 @@ npm run typecheck               # TypeScript 类型检查
 npm run build                   # 构建 dist/（包含 dist/game.json）
 npm run check:publish           # 开发态自检（会提醒默认占位 slug）
 npm run check:publish -- --strict  # 提交审核前的严格自检
-npm run publish                 # 使用 .publish.local 口令一键增量发布（自动读 game.json）
+npm run publish                 # 对接 api.builderclub.io 增量投稿/发布（自动读 game.json）
 npm run pack:starter            # 维护者专用：生成干净的微信分发 zip 包
 ```
 
-> **提示**：`release/` 下的分发 zip 包会自动剔除 `node_modules/`、`.git/`、`dist/`、服务端部署配置及 `.DS_Store`，保留学生端所需的 `scripts/publish.mjs` 与 `.publish.example`，体积小巧（< 100 KB），方便直接发到微信群供大家下载解压。
+> **提示**：服务端网关（Cloudflare Worker + D1 + R2 + 审核后台）已独立维护在 **`builderclub-api`** 仓库，本仓库保持极致轻量（无 `wrangler` / `qrcode` 重依赖），`npm run pack:starter` 打出的微信群分发包 < 100 KB。
 
 ---
 
@@ -70,5 +70,7 @@ npm run pack:starter            # 维护者专用：生成干净的微信分发 
 
 1. 确保 AI 已按 `AGENTS.md` 同步更新好 **`game.json`**（包含唯一小写连字符 `slug`、游戏名、封面与操控说明）；
 2. 运行 `npm run build && npm run check:publish -- --strict` 确认零错误；
-3. **已获发队伍口令**：复制 `.publish.example` 为 `.publish.local` 填入口令后直接执行 `npm run publish`（标题、作者、封面自动从 `game.json` 读取，无需重复填）；
-4. **首次提交审核**：提交 `dist/`，在 `preview.builderclub.io/<id>/` 试玩通过后正式发布到 **`https://play.builderclub.io/<slug>/`** 并分配专属更新密钥，后续改版可随时更新并支持回滚。
+3. 复制 `.publish.example` 为 `.publish.local` 并选择一种凭证：
+   - **首次投稿**：填写 `PUBLISH_INVITE_CODE` 或 `SWAV_ENTITLEMENT_TOKEN`（可选填 `PUBLISH_CONTACT`），跑 `npm run publish` → 获得 `https://preview.builderclub.io/<release_id>/` 隔离预览链接；
+   - **管理员审核上线**：管理员在 `https://api.builderclub.io/admin/games` 试玩点击 **Approve** → 正式上线至 **`https://play.builderclub.io/<slug>/`** 并签发仅绑定该 `<slug>` 的 `bcg_...` 专属更新密钥；
+   - **后续更新 / 工作坊直发**：填入 `PUBLISH_SLUG` 与 `PUBLISH_TOKEN=bcg_...`，随时跑 `npm run publish` 增量更新（支持一键回滚）。

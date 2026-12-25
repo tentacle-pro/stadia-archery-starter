@@ -137,18 +137,20 @@
 
 ---
 
-## 七、自检与发布上线（`npm run publish` / `play.builderclub.io`）
+## 七、自检与发布上线（`api.builderclub.io` → `play.builderclub.io`）
 
-在发布或提交审核前，依次运行：
+在投稿或发布前，依次运行：
 
 ```bash
 npm run build
 npm run check:publish -- --strict
 ```
 
-1. **已领取发布口令（`.publish.local`）**：复制 `.publish.example` 为 `.publish.local`，填入 `PUBLISH_SLUG` 与 `PUBLISH_TOKEN`（标题、作者和封面留空时，脚本会自动读取根目录 `game.json`），然后运行：
+1. **首次投稿（免预先申请 `slug` 密钥）**：复制 `.publish.example` 为 `.publish.local`，填入 **`PUBLISH_INVITE_CODE`**（工作坊/社区邀请码）或 **`SWAV_ENTITLEMENT_TOKEN`**（正版 StadiaWave 硬件凭证），可顺带填写 `PUBLISH_CONTACT` 方便接收密钥，然后运行：
    ```bash
    npm run publish
    ```
-   *（严禁向其他用户透露或提交 `.publish.local` / `PUBLISH_TOKEN`。）*
-2. **审核与上线流程**：首次提交审核的构建包（含 `dist/index.html`、`dist/game.json` 和 `dist/assets/...`）会先在独立预览域 **`https://preview.builderclub.io/<id>/`** 试玩验证；审核通过后正式上线至 **`https://play.builderclub.io/<slug>/`** 并收录至游戏列表页，后续改版先生成新预览再切换线上版本（支持回滚）。
+   投稿会进入审核队列并返回隔离预览地址 **`https://preview.builderclub.io/<release_id>/`**。
+2. **审核上线与自动签发密钥**：管理员在 `https://api.builderclub.io/admin/games` 试玩点击 **Approve** 后，作品正式上线到 **`https://play.builderclub.io/<slug>/`**，平台同时签发**仅绑定该 `<slug>` 的 `bcg_...` 专属更新密钥**。
+3. **后续持续更新**：将收到的 `PUBLISH_SLUG` 与 `PUBLISH_TOKEN=bcg_...` 填入 `.publish.local`，每次改完直接 `npm run publish`（仅上传变更文件；若作品被设为免审直发则秒上线，否则进入新预览等待切换）。
+   *（严禁向他人泄露或提交 `.publish.local` 中的任何密钥/邀请码。）*

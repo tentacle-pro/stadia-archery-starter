@@ -1,79 +1,196 @@
-import { readFile, readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MAX_FILE, MAX_RELEASE, digest, slugPattern, validPath, assetType } from '../publish/shared.mjs';
 
-async function publish() {
-  try { process.loadEnvFile('.publish.local'); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const env = process.env;
-  const endpoint = new URL(env.PUBLISH_ENDPOINT || 'https://builderclub.io/api/publish');
-  if (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && endpoint.hostname === '127.0.0.1'))
-    throw new Error('发布地址必须使用 HTTPS（本机测试除外）');
-  const slug = env.PUBLISH_SLUG;
-  if (!slugPattern.test(slug || '') || !env.PUBLISH_TOKEN)
-    throw new Error('请先在 .publish.local 填写队伍号和口令。');
-  const build = spawnSync('npm', ['run','build'], { stdio:'inherit', shell:process.platform === 'win32' });
-  if (build.status !== 0) throw new Error('构建失败，旧版本仍在线。');
-  const files = [];
-  const localFiles = new Map();
-  let size = 0;
-  async function scan(directory = '') {
-    for (const entry of await readdir(join('dist',directory), { withFileTypes:true })) {
-      if (entry.name.startsWith('.')) continue;
-      const path = directory ? directory + '/' + entry.name : entry.name;
-      if (!validPath(path)) throw new Error('不支持的文件名：' + path);
-      if (entry.isDirectory()) { await scan(path); continue; }
-      if (!entry.isFile()) throw new Error('只允许普通文件：' + path);
-      if (!assetType(path)) throw new Error('不支持的文件类型：' + path);
-      const bytes = await readFile(join('dist',path));
-      size += bytes.length;
-      if (bytes.length > MAX_FILE || size > MAX_RELEASE) throw new Error('作品文件过大：' + path);
-      const hash = await digest(bytes);
-      files.push({ path, hash, size:bytes.length });
-      localFiles.set(hash, join('dist',path));
+const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MiB
+const MAX_RELEASE_BYTES = 30 * 1024 * 1024; // 30 MiB
+const MAX_FILES = 200;
+const ALLOWED_EXTS = new Set([
+  'html', 'js', 'mjs', 'css', 'json',
+  'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'ico', 'avif',
+  'mp3', 'ogg', 'wav',
+  'wasm', 'woff2', 'glb', 'gltf', 'bin', 'txt',
+]);
+
+function sha256Hex(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function isAllowedFile(relPath) {
+  const base = relPath.split('/').at(-1) || '';
+  const dot = base.lastIndexOf('.');
+  if (dot <= 0) return false;
+  return ALLOWED_EXTS.has(base.slice(dot + 1).toLowerCase());
+}
+
+async function scanDist(dir = '', files = [], blobs = new Map(), state = { bytes: 0 }) {
+  const absDir = join('dist', dir);
+  for (const entry of await readdir(absDir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    const relPath = dir ? `${dir}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      await scanDist(relPath, files, blobs, state);
+      continue;
+    }
+    if (!entry.isFile()) {
+      throw new Error(`只允许普通文件：${relPath}`);
+    }
+    if (!isAllowedFile(relPath)) {
+      throw new Error(`不支持的文件类型：${relPath}`);
+    }
+    const bytes = await readFile(join('dist', relPath));
+    state.bytes += bytes.byteLength;
+    if (bytes.byteLength > MAX_FILE_BYTES) {
+      throw new Error(`单个文件超过 8 MiB 限制：${relPath}`);
+    }
+    if (state.bytes > MAX_RELEASE_BYTES) {
+      throw new Error('整份作品体积超过 30 MiB 限制，请压缩图片或删除未使用的素材。');
+    }
+    const sha256 = sha256Hex(bytes);
+    files.push({ path: relPath, sha256, size: bytes.byteLength });
+    blobs.set(sha256, { path: relPath, absPath: join('dist', relPath) });
+    if (files.length > MAX_FILES) {
+      throw new Error(`文件数量超过 ${MAX_FILES} 个限制`);
     }
   }
-  await scan();
-  let gameMeta = null;
+  return { files, blobs, totalBytes: state.bytes };
+}
+
+function buildAuthHeaders(env) {
+  if (env.PUBLISH_TOKEN && env.PUBLISH_TOKEN.trim()) {
+    return { Authorization: `Bearer ${env.PUBLISH_TOKEN.trim()}` };
+  }
+  if (env.SWAV_ENTITLEMENT_TOKEN && env.SWAV_ENTITLEMENT_TOKEN.trim()) {
+    return { 'X-Swav-Entitlement': env.SWAV_ENTITLEMENT_TOKEN.trim() };
+  }
+  if (env.PUBLISH_INVITE_CODE && env.PUBLISH_INVITE_CODE.trim()) {
+    return { 'X-Invite-Code': env.PUBLISH_INVITE_CODE.trim() };
+  }
+  throw new Error(
+    '请先复制 .publish.example 为 .publish.local，并填写以下任意一种凭证：\n' +
+    '  1) 已获批/工作坊席位更新密钥：PUBLISH_TOKEN=bcg_...\n' +
+    '  2) 首次投稿邀请码：PUBLISH_INVITE_CODE=...\n' +
+    '  3) StadiaWave 正版硬件凭证：SWAV_ENTITLEMENT_TOKEN=swav1...'
+  );
+}
+
+async function publish() {
+  if (existsSync('.publish.local')) {
+    process.loadEnvFile('.publish.local');
+  }
+  const env = process.env;
+  const apiOrigin = (env.PUBLISH_API_ORIGIN || 'https://api.builderclub.io').replace(/\/+$/, '');
+  const parsedOrigin = new URL(apiOrigin);
+  if (
+    parsedOrigin.protocol !== 'https:' &&
+    !(parsedOrigin.protocol === 'http:' && (parsedOrigin.hostname === '127.0.0.1' || parsedOrigin.hostname === 'localhost'))
+  ) {
+    throw new Error('PUBLISH_API_ORIGIN 必须使用 HTTPS（本机测试除外）');
+  }
+
+  const authHeaders = buildAuthHeaders(env);
+
+  let gameMeta = {};
   try {
     gameMeta = JSON.parse(await readFile('game.json', 'utf-8'));
   } catch {
-    // Optional metadata fallback
+    throw new Error('缺少或无法解析根目录 game.json（作品身份证）');
   }
-  const metaCover = typeof gameMeta?.cover === 'string' ? gameMeta.cover.replace(/^\.\//, '') : '';
-  const cover =
-    env.PUBLISH_COVER ||
-    (metaCover && files.some(file => file.path === metaCover) ? metaCover : '') ||
-    (files.some(file => file.path === 'cover.png') ? 'cover.png' : '');
-  const manifest = JSON.stringify({
-    files,
-    title: env.PUBLISH_TITLE || gameMeta?.title || slug,
-    author: env.PUBLISH_AUTHOR || gameMeta?.author || slug,
-    cover
+
+  const slug = (env.PUBLISH_SLUG || gameMeta.slug || '').trim().toLowerCase();
+  if (!slug || slug === 'my-stadia-game') {
+    throw new Error('请先把 game.json（或 .publish.local 的 PUBLISH_SLUG）里的占位 slug 改成唯一的英文短名！');
+  }
+
+  console.log(`🔨 正在构建 ${slug} ...`);
+  const build = spawnSync('npm', ['run', 'build'], {
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
   });
-  async function call(op, body, hash, path) {
-    const url = new URL(endpoint);
-    url.searchParams.set('slug', slug);
-    url.searchParams.set('op', op);
-    if (hash) url.searchParams.set('hash', hash);
-    if (path) url.searchParams.set('path', path);
-    const response = await fetch(url, { method:'POST', redirect:'error',
-      signal:AbortSignal.timeout(45000), body, headers:{ authorization:'Bearer ' + env.PUBLISH_TOKEN } });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error('发布失败 (' + response.status + ') ' + (data.error || ''));
+  if (build.status !== 0) {
+    throw new Error('构建失败，已中止发布（线上旧版本不受影响）。');
+  }
+
+  const { files, blobs, totalBytes } = await scanDist();
+  if (!files.some((f) => f.path === 'index.html')) {
+    throw new Error('dist/ 缺少 index.html');
+  }
+
+  const rawCover = (env.PUBLISH_COVER || gameMeta.cover || '').trim().replace(/^\.\//, '');
+  const cover = rawCover && files.some((f) => f.path === rawCover) ? rawCover : '';
+
+  const planPayload = {
+    slug,
+    contact: env.PUBLISH_CONTACT || '',
+    files,
+    game: {
+      ...gameMeta,
+      slug,
+      title: env.PUBLISH_TITLE || gameMeta.title || slug,
+      author: env.PUBLISH_AUTHOR || gameMeta.author || slug,
+      cover: cover ? `./${cover}` : '',
+    },
+  };
+
+  async function apiJson(path, init = {}) {
+    const res = await fetch(`${apiOrigin}${path}`, {
+      ...init,
+      redirect: 'error',
+      signal: AbortSignal.timeout(45000),
+      headers: { ...authHeaders, ...(init.headers || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(`发布接口报错 (${res.status} ${data.code || ''}): ${data.message || '未知错误'}`);
+    }
     return data;
   }
-  const { missing } = await call('plan', manifest);
+
+  console.log(`📦 清单共 ${files.length} 个文件 (${(totalBytes / 1024).toFixed(1)} KB)，正在向 ${apiOrigin} 创建发布计划...`);
+  const plan = await apiJson('/api/v1/games/plan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(planPayload),
+  });
+
+  const missing = plan.missing || [];
+  console.log(`⬆️  需要上传 ${missing.length}/${blobs.size} 个变更文件...`);
   for (let offset = 0; offset < missing.length; offset += 4) {
-    await Promise.all(missing.slice(offset,offset+4).map(async hash => {
-      const path = localFiles.get(hash);
-      if (!path) throw new Error('网关返回了未知文件');
-      await call('upload', await readFile(path), hash, files.find(file => file.hash === hash).path);
-    }));
+    await Promise.all(
+      missing.slice(offset, offset + 4).map(async (sha256) => {
+        const entry = blobs.get(sha256);
+        if (!entry) throw new Error(`服务端返回了未知哈希：${sha256}`);
+        const bytes = await readFile(entry.absPath);
+        await apiJson(
+          `/api/v1/games/releases/${encodeURIComponent(plan.release_id)}/blob?sha256=${sha256}&path=${encodeURIComponent(entry.path)}`,
+          {
+            method: 'POST',
+            body: bytes,
+          },
+        );
+      }),
+    );
   }
-  const { url } = await call('commit', manifest);
-  console.log('已发布，上传 ' + missing.length + '/' + localFiles.size + ' 个文件：' + url);
+
+  const commit = await apiJson(`/api/v1/games/releases/${encodeURIComponent(plan.release_id)}/commit`, {
+    method: 'POST',
+  });
+
+  if (commit.status === 'approved') {
+    console.log(`\n🎉 发布成功，已直接上线！`);
+    console.log(`   正式游玩地址：${commit.play_url}`);
+    console.log(`   本次版本快照：${commit.preview_url}`);
+  } else {
+    console.log(`\n✅ 投稿成功，已进入审核队列！`);
+    console.log(`   隔离预览地址（可先自己试玩）：${commit.preview_url}`);
+    console.log(`   审核通过后正式地址：${commit.play_url_when_approved}`);
+    console.log(`   💡 提示：首次审核通过后，平台会发放仅绑定 /${commit.slug}/ 的 bcg_ 专属更新密钥，以后改版填入 PUBLISH_TOKEN 即可一键更新。`);
+  }
 }
 
-publish().catch(error => { console.error(error.message); process.exitCode = 1; });
+publish().catch((err) => {
+  console.error(`\n❌ ${err instanceof Error ? err.message : String(err)}`);
+  process.exitCode = 1;
+});

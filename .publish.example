@@ -1,6 +1,18 @@
-PUBLISH_SLUG=stadia-team1
+# 复制本文件为 .publish.local（该文件已被 .gitignore 忽略，切勿提交到 Git）
+# 默认提交地址：https://api.builderclub.io
+# PUBLISH_API_ORIGIN=https://api.builderclub.io
+
+# ===== 方式 1：已审核通过 / 工作坊席位更新 =====
+# 审核通过后，主持人会发给你仅绑定本作 slug 的专属密钥 (bcg_...)
+PUBLISH_SLUG=
 PUBLISH_TOKEN=
-# 以下三项留空时，npm run publish 会自动从根目录 game.json 读取
+
+# ===== 方式 2：首次投稿（二选一，免提前申请 slug 密钥） =====
+# PUBLISH_INVITE_CODE=
+# SWAV_ENTITLEMENT_TOKEN=
+# PUBLISH_CONTACT=你的微信或邮箱（方便审核通过后发回专属密钥）
+
+# ===== 以下信息留空时，自动从根目录 game.json 读取 =====
 # PUBLISH_TITLE="我的 StadiaWave 新游戏"
 # PUBLISH_AUTHOR="同构者小创客"
-# PUBLISH_COVER=assets/cover.svg
+# PUBLISH_COVER=./assets/cover.svg
